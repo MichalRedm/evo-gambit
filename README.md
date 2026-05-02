@@ -1,5 +1,7 @@
 # Evo-Gambit 🧬♟️
 
+[![CI](https://github.com/MichalRedm/evo-gambit/actions/workflows/ci.yml/badge.svg)](https://github.com/MichalRedm/evo-gambit/actions/workflows/ci.yml)
+
 Evolving game strategies using LLM-driven evolutionary algorithms.
 
 ## Overview
