@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from pydantic import BaseModel
-from typing import Optional, Any, Dict
+from typing import Any, Dict
 
 class LLMResponse(BaseModel):
     """Container for LLM output."""

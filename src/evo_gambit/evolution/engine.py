@@ -1,4 +1,4 @@
-from typing import List, TypeVar, Generic, Callable
+from typing import List, TypeVar, Generic
 from pydantic import BaseModel
 from ..llm.base import BaseLLM
 from ..game.base import BaseGame
