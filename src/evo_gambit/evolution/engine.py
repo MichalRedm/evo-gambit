@@ -6,16 +6,19 @@ from ..game.base import BaseGame
 # Type variable for the strategy representation (could be code, text, or data)
 StrategyT = TypeVar("StrategyT")
 
+
 class StrategyCandidate(BaseModel, Generic[StrategyT]):
     """Represents a single strategy in the population."""
+
     content: StrategyT
     fitness: float = 0.0
     generation: int = 0
     parent_ids: List[str] = []
 
+
 class EvolutionEngine(Generic[StrategyT]):
     """Core engine for evolving game strategies."""
-    
+
     def __init__(
         self,
         game: BaseGame,

@@ -2,11 +2,14 @@ from abc import ABC, abstractmethod
 from pydantic import BaseModel
 from typing import List, Any, Dict
 
+
 class GameState(BaseModel):
     """Base class for representing the state of a game."""
+
     turn: int = 0
     history: List[Any] = []
     metadata: Dict[str, Any] = {}
+
 
 class BaseGame(ABC):
     """Abstract base class for game environments."""
