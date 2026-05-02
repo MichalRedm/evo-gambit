@@ -1,0 +1,9 @@
+name: "Evo-Gambit"
+version: "1.0"
+description: "A research project for evolving game strategies using LLMs."
+layers:
+  rules: "./rules"
+  context: "./context"
+metadata:
+  primary_agent: "Antigravity"
+  objective: "Develop a modular and extensible platform for evolving game strategies using LLM-driven mutation and crossover."
