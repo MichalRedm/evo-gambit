@@ -18,6 +18,6 @@ Setting up the repository skeleton, including abstraction layers for LLMs and ga
 - [ ] Publish to GitHub.
 
 ## Critical Requirements
-- Extensibility: Adding a new LLM or a new Game should be straightforward.
+- Extensibility: Adding a new LLM or a new Game should follow the standards defined in `.agents/rules/game_implementation.md`.
 - Semantic Evolution: Mutation and crossover must be handled by LLMs, not just random bit flips.
 - API Safety: Ensure API keys are never committed.
