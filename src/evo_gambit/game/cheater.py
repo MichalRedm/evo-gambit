@@ -1,0 +1,222 @@
+from typing import List, Tuple, Optional, Any, Dict
+import random
+from pydantic import Field
+from .base import BaseGame, GameState
+
+
+class CheaterState(GameState):
+    """Specific state for the Cheater game."""
+
+    hands: List[List[Tuple[int, int]]] = Field(default_factory=lambda: [[], []])
+    pile: List[Tuple[int, int]] = Field(default_factory=list)
+    last_declaration: Optional[Tuple[int, int]] = None
+    current_player: int = 0
+    pending_check: bool = False
+    winner: Optional[int] = None
+    # For rendering/history
+    last_move_player: Optional[int] = None
+    last_true_card: Optional[Tuple[int, int]] = None
+
+
+class CheaterGame(BaseGame):
+    """
+    Implementation of the 'Cheater' card game.
+    Rules:
+    - 24 cards (Values 9-14, 4 Colors 0-3).
+    - 2 players, 8 cards each.
+    - Players must play a card with declared value >= previous declaration, or draw.
+    - Opponent can check the played card.
+    - If caught cheating, player takes top 3 cards from pile.
+    - If wrongly checked, opponent takes top 3 cards from pile.
+    - First to 0 cards wins.
+    """
+
+    def __init__(self, seed: Optional[int] = None):
+        if seed is not None:
+            random.seed(seed)
+
+    def get_initial_state(self) -> CheaterState:
+        deck = [(v, c) for v in range(9, 15) for c in range(4)]
+        random.shuffle(deck)
+
+        # 8 cards for each player, 8 discarded
+        hand0 = sorted(deck[:8])
+        hand1 = sorted(deck[8:16])
+
+        return CheaterState(
+            hands=[hand0, hand1],
+            pile=[],
+            last_declaration=None,
+            current_player=random.randint(0, 1),
+            pending_check=False,
+            turn=0,
+            history=[],
+            metadata={"discarded": deck[16:]},
+        )
+
+    def get_legal_actions(self, state: CheaterState) -> List[Dict[str, Any]]:
+        if state.winner is not None:
+            return []
+
+        if state.pending_check:
+            # Current player is the one who MUST respond to the previous move
+            return [
+                {"type": "respond", "check": True},
+                {"type": "respond", "check": False},
+            ]
+
+        player_id = state.current_player
+        hand = state.hands[player_id]
+
+        actions = []
+
+        # 1. Draw action
+        actions.append({"type": "draw"})
+
+        # 2. Put action
+        # Any card in hand can be the 'true' card
+        # Any card value >= last_declaration can be the 'declared' value
+        # Colors also need to be declared (usually matching the true card or random)
+
+        min_val = state.last_declaration[0] if state.last_declaration else 0
+
+        # Possible declarations: all card values in the deck that are >= min_val
+        possible_decl_values = range(max(9, min_val), 15)
+
+        for true_card in hand:
+            # Optimization: If it's the last card, it MUST be valid (true_val >= min_val)
+            if len(hand) == 1 and true_card[0] < min_val:
+                # Cannot play this card as last card if it's illegal
+                continue
+
+            for decl_val in possible_decl_values:
+                for decl_color in range(4):
+                    actions.append(
+                        {
+                            "type": "put",
+                            "card": true_card,
+                            "declaration": (decl_val, decl_color),
+                        }
+                    )
+
+        return actions
+
+    def apply_action(self, state: CheaterState, action: Dict[str, Any]) -> CheaterState:
+        new_state = state.model_copy(deep=True)
+        new_state.history.append(action)
+        new_state.turn += 1
+
+        if action["type"] == "draw":
+            # Player draws top 3 cards from pile
+            to_take = new_state.pile[-3:]
+            # reverse because they are taken from top
+            to_take.reverse()
+
+            # Remove from pile
+            new_state.pile = new_state.pile[:-3]
+
+            # Add to hand
+            new_state.hands[state.current_player].extend(to_take)
+            new_state.hands[state.current_player].sort()
+
+            # Reset declaration
+            new_state.last_declaration = None
+            new_state.pending_check = False
+
+            # Switch turn
+            new_state.current_player = 1 - state.current_player
+
+        elif action["type"] == "put":
+            true_card = tuple(action["card"])
+            decl_card = tuple(action["declaration"])
+
+            # Remove from hand
+            new_state.hands[state.current_player].remove(true_card)
+
+            # Add to pile
+            new_state.pile.append(true_card)
+
+            # Update declaration
+            new_state.last_declaration = decl_card
+            new_state.last_true_card = true_card
+            new_state.last_move_player = state.current_player
+
+            # Move to check phase - the OTHER player responds
+            new_state.pending_check = True
+            new_state.current_player = 1 - state.current_player
+
+        elif action["type"] == "respond":
+            check = action["check"]
+            player_id = state.current_player  # The one checking
+            last_player = state.last_move_player
+
+            if check:
+                # Resolve check
+                is_cheat = state.last_true_card != state.last_declaration
+                to_take = new_state.pile[-3:]
+                to_take.reverse()
+                new_state.pile = new_state.pile[:-3]
+
+                if is_cheat:
+                    # Cheater takes cards
+                    new_state.hands[last_player].extend(to_take)
+                    new_state.hands[last_player].sort()
+                else:
+                    # Checker takes cards
+                    new_state.hands[player_id].extend(to_take)
+                    new_state.hands[player_id].sort()
+
+                # Reset declaration after check
+                new_state.last_declaration = None
+
+            # After response (whether checked or not), check if someone won
+            if len(new_state.hands[last_player]) == 0:
+                new_state.winner = last_player
+            elif len(new_state.hands[player_id]) == 0:
+                new_state.winner = player_id
+
+            # Turn moves to the one who responded
+            new_state.pending_check = False
+            # current_player is already the responder
+
+        return new_state
+
+    def is_terminal(self, state: CheaterState) -> bool:
+        return state.winner is not None
+
+    def get_reward(self, state: CheaterState, player_id: int) -> float:
+        if state.winner is None:
+            return 0.0
+        return 1.0 if state.winner == player_id else -1.0
+
+    def render(self, state: CheaterState) -> str:
+        res = []
+        res.append(f"Turn: {state.turn}")
+        res.append(f"Current Player: {state.current_player}")
+        res.append(f"Pile Size: {len(state.pile)}")
+        if state.last_declaration:
+            res.append(f"Last Declaration: {self._card_to_str(state.last_declaration)}")
+        else:
+            res.append("Last Declaration: None (Pile Reset)")
+
+        if state.pending_check:
+            res.append("Status: Awaiting Check/NoCheck from opponent.")
+
+        for i in range(2):
+            hand_str = ", ".join([self._card_to_str(c) for c in state.hands[i]])
+            prefix = " (YOU)" if i == state.current_player else ""
+            res.append(
+                f"Player {i}{prefix} Hand ({len(state.hands[i])} cards): [{hand_str}]"
+            )
+
+        if state.winner is not None:
+            res.append(f"WINNER: Player {state.winner}")
+
+        return "\n".join(res)
+
+    def _card_to_str(self, card: Tuple[int, int]) -> str:
+        vals = {11: "J", 12: "Q", 13: "K", 14: "A"}
+        v = vals.get(card[0], str(card[0]))
+        suits = {0: "♠", 1: "♥", 2: "♦", 3: "♣"}
+        s = suits.get(card[1], str(card[1]))
+        return f"{v}{s}"
