@@ -1,5 +1,13 @@
 # Game abstraction layer
 from .base import BaseGame, GameState
 from .cheater import CheaterGame, CheaterState
+from .rps import RPSGame, RPSState
 
-__all__ = ["BaseGame", "GameState", "CheaterGame", "CheaterState"]
+__all__ = [
+    "BaseGame",
+    "GameState",
+    "CheaterGame",
+    "CheaterState",
+    "RPSGame",
+    "RPSState",
+]

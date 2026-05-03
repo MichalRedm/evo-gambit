@@ -189,7 +189,7 @@ class CheaterGame(BaseGame):
             return 0.0
         return 1.0 if state.winner == player_id else -1.0
 
-    def render(self, state: CheaterState) -> str:
+    def render(self, state: CheaterState, viewer_id: Optional[int] = None) -> str:
         res = []
         res.append(f"Turn: {state.turn}")
         res.append(f"Current Player: {state.current_player}")

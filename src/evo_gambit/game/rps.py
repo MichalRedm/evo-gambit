@@ -1,0 +1,165 @@
+from typing import List, Optional, Dict
+from pydantic import Field
+from .base import BaseGame, GameState
+
+
+class RPSState(GameState):
+    """Specific state for the Deck-based Rock-Paper-Scissors game."""
+
+    n: int
+    decks: List[Dict[str, int]] = Field(
+        default_factory=lambda: [
+            {"rock": 0, "paper": 0, "scissors": 0},
+            {"rock": 0, "paper": 0, "scissors": 0},
+        ]
+    )
+    scores: List[int] = Field(default_factory=lambda: [0, 0])
+    current_player: int = 0
+    pending_move: Optional[str] = None
+    round_number: int = 0
+    winner: Optional[int] = None
+
+
+class RPSGame(BaseGame):
+    """
+    Implementation of the 'Deck-based Rock-Paper-Scissors' game.
+    Rules:
+    - Players have n Rocks, n Papers, n Scissors.
+    - 3n rounds in total.
+    - Simultaneous moves (modeled as two-step turns).
+    """
+
+    def __init__(self, n: int = 3):
+        self.n = n
+
+    def get_initial_state(self) -> RPSState:
+        return RPSState(
+            n=self.n,
+            decks=[
+                {"rock": self.n, "paper": self.n, "scissors": self.n},
+                {"rock": self.n, "paper": self.n, "scissors": self.n},
+            ],
+            scores=[0, 0],
+            current_player=0,
+            pending_move=None,
+            round_number=1,
+            turn=0,
+            history=[],
+        )
+
+    def get_legal_actions(self, state: RPSState) -> List[str]:
+        if state.winner is not None:
+            return []
+
+        deck = state.decks[state.current_player]
+        actions = [move for move, count in deck.items() if count > 0]
+        return actions
+
+    def apply_action(self, state: RPSState, action: str) -> RPSState:
+        new_state = state.model_copy(deep=True)
+        new_state.history.append({"player": state.current_player, "move": action})
+        new_state.turn += 1
+
+        # Decrement card count
+        new_state.decks[state.current_player][action] -= 1
+
+        if state.pending_move is None:
+            # First player of the round moved
+            new_state.pending_move = action
+            new_state.current_player = 1 - state.current_player
+        else:
+            # Second player of the round moved, resolve round
+            p0_move = state.pending_move if state.current_player == 1 else action
+            p1_move = action if state.current_player == 1 else state.pending_move
+
+            result = self._resolve_round(p0_move, p1_move)
+            if result == 1:  # P0 wins
+                new_state.scores[0] += 1
+                new_state.scores[1] -= 1
+            elif result == -1:  # P1 wins
+                new_state.scores[0] -= 1
+                new_state.scores[1] += 1
+
+            new_state.pending_move = None
+            new_state.round_number += 1
+
+            # Check if game is over
+            if new_state.round_number > 3 * state.n:
+                if new_state.scores[0] > new_state.scores[1]:
+                    new_state.winner = 0
+                elif new_state.scores[1] > new_state.scores[0]:
+                    new_state.winner = 1
+                else:
+                    new_state.winner = -1  # Tie
+            else:
+                # Alternate who goes first every round to ensure fairness
+                new_state.current_player = (new_state.round_number + 1) % 2
+
+        return new_state
+
+    def _resolve_round(self, move0: str, move1: str) -> int:
+        if move0 == move1:
+            return 0
+
+        outcomes = {
+            ("rock", "scissors"): 1,
+            ("scissors", "paper"): 1,
+            ("paper", "rock"): 1,
+            ("scissors", "rock"): -1,
+            ("paper", "scissors"): -1,
+            ("rock", "paper"): -1,
+        }
+        return outcomes[(move0, move1)]
+
+    def is_terminal(self, state: RPSState) -> bool:
+        return state.winner is not None
+
+    def get_reward(self, state: RPSState, player_id: int) -> float:
+        if state.winner is None:
+            return 0.0
+        if state.winner == -1:
+            return 0.0
+        return 1.0 if state.winner == player_id else -1.0
+
+    def render(self, state: RPSState, viewer_id: Optional[int] = None) -> str:
+        res = []
+        res.append(f"Round: {state.round_number}/{3 * state.n}")
+        res.append(f"Score: P0: {state.scores[0]}, P1: {state.scores[1]}")
+
+        if viewer_id is not None:
+            my_deck = state.decks[viewer_id]
+            res.append(
+                f"Your Deck (P{viewer_id}): Rock: {my_deck['rock']}, Paper: {my_deck['paper']}, Scissors: {my_deck['scissors']}"
+            )
+
+            opp_id = 1 - viewer_id
+            opp_deck = state.decks[opp_id]
+            res.append(
+                f"Opponent Deck (P{opp_id}): Rock: {opp_deck['rock']}, Paper: {opp_deck['paper']}, Scissors: {opp_deck['scissors']}"
+            )
+        else:
+            for i in range(2):
+                d = state.decks[i]
+                res.append(
+                    f"P{i} Deck: Rock: {d['rock']}, Paper: {d['paper']}, Scissors: {d['scissors']}"
+                )
+
+        if state.pending_move is not None:
+            if viewer_id == state.current_player:
+                res.append("Status: Opponent has made their move. Your turn.")
+            elif viewer_id == (1 - state.current_player):
+                res.append("Status: You have made your move. Waiting for opponent.")
+            else:
+                res.append("Status: One player has made their move.")
+        else:
+            res.append(
+                f"Status: Waiting for P{state.current_player} to start the round."
+            )
+
+        if state.winner is not None:
+            if state.winner == -1:
+                res.append("GAME OVER: Draw!")
+            else:
+                res.append(f"GAME OVER: P{state.winner} WINS!")
+
+        return "\n".join(res)

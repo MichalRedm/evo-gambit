@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from pydantic import BaseModel
-from typing import List, Any, Dict
+from typing import List, Any, Dict, Optional
 
 
 class GameState(BaseModel):
@@ -40,6 +40,6 @@ class BaseGame(ABC):
         pass
 
     @abstractmethod
-    def render(self, state: GameState) -> str:
+    def render(self, state: GameState, viewer_id: Optional[int] = None) -> str:
         """Return a string representation of the state (useful for LLM context)."""
         pass
