@@ -11,8 +11,9 @@ Setting up the repository skeleton, including abstraction layers for LLMs and ga
 - [x] Initialized .gitignore and README.md.
 - [x] Created requirements.txt and initialized .venv.
 - [x] Initialized .agents/ directory structure.
+- [x] Implement Game abstraction layer.
+- [x] Implement 'Cheater' game rules and logic.
 - [ ] Implement LLM abstraction layer.
-- [ ] Implement Game abstraction layer.
 - [ ] Setup GitHub CI workflow.
 - [ ] Publish to GitHub.
 

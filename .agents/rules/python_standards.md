@@ -15,3 +15,8 @@
 ## Testing
 - Use `pytest` for all tests.
 - Maintain high test coverage for core logic.
+
+## Virtual Environment
+- **MANDATORY**: Always use the project's virtual environment (`.venv`) for all operations.
+- Never install packages in the global Python environment.
+- Use `.venv\Scripts\python` and `.venv\Scripts\pip` (Windows) or `.venv/bin/python` and `.venv/bin/pip` (Unix) to ensure context isolation.
