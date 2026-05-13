@@ -12,7 +12,7 @@ class LiteLLM(BaseLLM):
     async def generate(self, prompt: str, **kwargs) -> LLMResponse:
         """
         Generate a completion using LiteLLM's acompletion.
-        
+
         Args:
             prompt: The input text.
             **kwargs: Model-specific arguments (temperature, max_tokens, etc.).
@@ -29,9 +29,13 @@ class LiteLLM(BaseLLM):
                 content=content,
                 model_name=self.model_name,
                 metadata={
-                    "usage": response.usage.model_dump() if hasattr(response, "usage") else {},
-                    "finish_reason": response.choices[0].finish_reason
+                    "usage": response.usage.model_dump()
+                    if hasattr(response, "usage")
+                    else {},
+                    "finish_reason": response.choices[0].finish_reason,
                 },
             )
         except Exception as e:
-            raise RuntimeError(f"LiteLLM generation failed for {self.model_name}: {str(e)}")
+            raise RuntimeError(
+                f"LiteLLM generation failed for {self.model_name}: {str(e)}"
+            )

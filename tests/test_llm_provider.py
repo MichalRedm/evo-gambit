@@ -21,11 +21,11 @@ async def test_litellm_generate_success():
         assert response.content == "Strategy code here"
         assert response.model_name == "gpt-3.5-turbo"
         assert response.metadata["usage"] == {"total_tokens": 100}
-        
+
         mock_acompletion.assert_called_once_with(
             model="gpt-3.5-turbo",
             messages=[{"role": "user", "content": "Test prompt"}],
-            temperature=0.5
+            temperature=0.5,
         )
 
 
@@ -33,9 +33,9 @@ async def test_litellm_generate_success():
 async def test_litellm_generate_failure():
     with patch("litellm.acompletion", side_effect=Exception("API Error")):
         provider = LiteLLM(model_name="invalid-model")
-        
+
         with pytest.raises(RuntimeError) as excinfo:
             await provider.generate("Test prompt")
-        
+
         assert "LiteLLM generation failed" in str(excinfo.value)
         assert "API Error" in str(excinfo.value)
