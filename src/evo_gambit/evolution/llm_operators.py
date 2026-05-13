@@ -1,13 +1,13 @@
 import re
-import asyncio
-from typing import List, Any
+
 
 class LLMGeneticOperators:
     """
     Implements genetic operators using an LLM as the engine.
     """
+
     def __init__(self, llm):
-        # We remove the strict BaseLLM type hint or import it 
+        # We remove the strict BaseLLM type hint or import it
         # to ensure it accepts your OllamaLLM instance.
         self.llm = llm
 
@@ -42,7 +42,7 @@ class LLMGeneticOperators:
     def _clean_code(self, code: str) -> str:
         clean_code = code.strip()
         if "```python" in clean_code:
-            match = re.search(r'```python(.*?)```', clean_code, re.DOTALL)
+            match = re.search(r"```python(.*?)```", clean_code, re.DOTALL)
             if match:
                 clean_code = match.group(1).strip()
         elif "```" in clean_code:

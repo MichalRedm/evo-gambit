@@ -32,7 +32,9 @@ class BaseLLM(ABC):
         pass
 
     @abstractmethod
-    async def generate_weights(self, population_size: int, board_size: int, seed_prompt: str = "") -> LLMResponse:
+    async def generate_weights(
+        self, population_size: int, board_size: int, seed_prompt: str = ""
+    ) -> LLMResponse:
         """
         Generate initial strategy weights as a JSON array of arrays.
         """

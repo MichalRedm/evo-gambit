@@ -1,21 +1,24 @@
 import asyncio
 import random
 import math
-from typing import List, Any
+from typing import List
+
 
 class Fitness:
     def __init__(self, values=(0.0,)):
         self.values = values
         self.valid = False
 
+
 class StrategyCandidate:
     def __init__(self, code: str):
         self.code = code
         self.fitness = Fitness()
-        self.source_code = code 
-        
+        self.source_code = code
+
     def __str__(self):
         return self.code
+
 
 class EvolutionEngine:
     def __init__(self, game, operators, population_size: int = 10):
@@ -26,7 +29,9 @@ class EvolutionEngine:
         self._initial_evaluated = False
         self.previous_best: StrategyCandidate = None
 
-    def _tournament_selection(self, population: List[StrategyCandidate], k: int = 3) -> List[StrategyCandidate]:
+    def _tournament_selection(
+        self, population: List[StrategyCandidate], k: int = 3
+    ) -> List[StrategyCandidate]:
         selected = []
         if not population:
             return []
@@ -36,14 +41,19 @@ class EvolutionEngine:
             selected.append(StrategyCandidate(winner.code))
         return selected
 
-    def evaluate_fitness(self, individual: StrategyCandidate, opponent: StrategyCandidate = None, num_trials: int = 5):
+    def evaluate_fitness(
+        self,
+        individual: StrategyCandidate,
+        opponent: StrategyCandidate = None,
+        num_trials: int = 5,
+    ):
         # FIX: Single dictionary for globals/locals to solve 'random'/'math' scoping
         env = {"math": math, "random": random}
         length_penalty = len(individual.code) * 0.0001
 
         try:
             exec(individual.code, env)
-            score_func = env['score_cell']
+            score_func = env["score_cell"]
         except Exception:
             individual.fitness.values = (-10.0 - length_penalty,)
             individual.fitness.valid = True
@@ -54,7 +64,7 @@ class EvolutionEngine:
             opp_env = {"math": math, "random": random}
             try:
                 exec(opponent.code, opp_env)
-                opp_score_func = opp_env.get('score_cell')
+                opp_score_func = opp_env.get("score_cell")
             except Exception:
                 opp_score_func = None
 
@@ -64,14 +74,17 @@ class EvolutionEngine:
                 state = self.game.get_initial_state()
                 while not self.game.is_terminal(state):
                     moves = self.game.get_legal_actions(state)
-                    if not moves: break
+                    if not moves:
+                        break
 
-                    board_snapshot = list(state.metadata['board'])
+                    board_snapshot = list(state.metadata["board"])
                     if state.turn % 2 == 0:
                         # Individual plays as "X"
                         try:
                             # Ties are broken randomly to prevent deterministic loops
-                            scored_moves = [(score_func(board_snapshot, m), m) for m in moves]
+                            scored_moves = [
+                                (score_func(board_snapshot, m), m) for m in moves
+                            ]
                             random.shuffle(scored_moves)
                             best_move = max(scored_moves, key=lambda x: x[0])[1]
                         except Exception:
@@ -80,27 +93,32 @@ class EvolutionEngine:
                         # Opponent plays as "O"
                         if opp_score_func:
                             try:
-                                scored_moves = [(opp_score_func(board_snapshot, m), m) for m in moves]
+                                scored_moves = [
+                                    (opp_score_func(board_snapshot, m), m)
+                                    for m in moves
+                                ]
                                 random.shuffle(scored_moves)
                                 best_move = max(scored_moves, key=lambda x: x[0])[1]
                             except Exception:
                                 best_move = random.choice(moves)
                         else:
                             best_move = random.choice(moves)
-                    
+
                     state = self.game.apply_action(state, best_move)
-                
+
                 # Reward for Player 0 ("X")
                 total_fitness += self.game.get_reward(state, 0)
             except Exception:
-                total_fitness -= 2.0 
+                total_fitness -= 2.0
 
         avg_fitness = total_fitness / num_trials
         individual.fitness.values = (avg_fitness - length_penalty,)
         individual.fitness.valid = True
         return individual.fitness.values
-        
-    async def evolve_generation(self, initial_population: List[StrategyCandidate] = None):
+
+    async def evolve_generation(
+        self, initial_population: List[StrategyCandidate] = None
+    ):
         if initial_population is not None:
             self.population = initial_population
 
@@ -109,7 +127,9 @@ class EvolutionEngine:
             for ind in self.population:
                 self.evaluate_fitness(ind, opponent=random.choice(self.population))
             self._initial_evaluated = True
-            self.previous_best = max(self.population, key=lambda ind: ind.fitness.values[0])
+            self.previous_best = max(
+                self.population, key=lambda ind: ind.fitness.values[0]
+            )
 
         # 1. Selection
         offspring_seeds = self._tournament_selection(self.population)
@@ -119,27 +139,36 @@ class EvolutionEngine:
         for i in range(0, len(offspring_seeds), 2):
             p1 = offspring_seeds[i]
             if i + 1 < len(offspring_seeds):
-                p2 = offspring_seeds[i+1]
+                p2 = offspring_seeds[i + 1]
                 if random.random() < 0.6:
-                    async def cross(a, b): return StrategyCandidate(await self.operators.crossover(a, b))
+
+                    async def cross(a, b):
+                        return StrategyCandidate(await self.operators.crossover(a, b))
+
                     new_population_tasks.extend([cross(p1, p2), cross(p2, p1)])
                 else:
-                    async def mut(a): return StrategyCandidate(await self.operators.mutate(a))
+
+                    async def mut(a):
+                        return StrategyCandidate(await self.operators.mutate(a))
+
                     new_population_tasks.extend([mut(p1), mut(p2)])
             else:
-                async def mut(a): return StrategyCandidate(await self.operators.mutate(a))
+
+                async def mut(a):
+                    return StrategyCandidate(await self.operators.mutate(a))
+
                 new_population_tasks.append(mut(p1))
 
         offspring = await asyncio.gather(*new_population_tasks)
-        
+
         # 3. Evaluate offspring against the previous best
         for ind in offspring:
             self.evaluate_fitness(ind, opponent=self.previous_best)
-            
+
         # 4. ELITISM: Combine parents and children, keep the absolute best
         combined = self.population + offspring
         combined.sort(key=lambda x: x.fitness.values[0], reverse=True)
-        self.population = combined[:self.population_size]
-        
+        self.population = combined[: self.population_size]
+
         self.previous_best = self.population[0]
         return self.population

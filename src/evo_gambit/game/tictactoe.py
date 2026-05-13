@@ -1,4 +1,4 @@
-from typing import List, Optional, Any, Dict
+from typing import List, Optional
 from pydantic import Field
 from .base import BaseGame, GameState
 
@@ -39,15 +39,17 @@ class TicTacToeGame(BaseGame):
     def apply_action(self, state: TicTacToeState, action: int) -> TicTacToeState:
         """Apply an action to the state and return the resulting state."""
         if action < 0 or action >= 81 or state.board[action] is not None:
-            raise ValueError(f"Invalid action: {action}. Must be an empty cell index (0-80).")
+            raise ValueError(
+                f"Invalid action: {action}. Must be an empty cell index (0-80)."
+            )
 
         new_state = state.model_copy(deep=True)
-        
+
         symbol = "X" if state.current_player == 0 else "O"
         new_state.board[action] = symbol
         new_state.history.append(action)
         new_state.turn += 1
-        
+
         # Check for win or draw
         if self._check_win(new_state.board, symbol):
             new_state.winner = state.current_player
@@ -55,7 +57,7 @@ class TicTacToeGame(BaseGame):
             new_state.winner = -1  # Tie
         else:
             new_state.current_player = 1 - state.current_player
-        
+
         return new_state
 
     def is_terminal(self, state: TicTacToeState) -> bool:
@@ -75,21 +77,26 @@ class TicTacToeGame(BaseGame):
         size = 9
         res = []
         res.append(f"Turn: {state.turn}")
-        res.append(f"Current Player: P{state.current_player} ({'X' if state.current_player == 0 else 'O'})")
-        
+        res.append(
+            f"Current Player: P{state.current_player} ({'X' if state.current_player == 0 else 'O'})"
+        )
+
         board_str = []
         for r in range(size):
-            row_cells = [state.board[r * size + c] if state.board[r * size + c] else "." for c in range(size)]
+            row_cells = [
+                state.board[r * size + c] if state.board[r * size + c] else "."
+                for c in range(size)
+            ]
             board_str.append(" ".join(row_cells))
-        
+
         res.append("\n".join(board_str))
-        
+
         if state.winner is not None:
             if state.winner == -1:
                 res.append("GAME OVER: Draw!")
             else:
                 res.append(f"GAME OVER: P{state.winner} WINS!")
-                
+
         return "\n".join(res)
 
     def _check_win(self, board: List[Optional[str]], symbol: str) -> bool:
@@ -98,12 +105,12 @@ class TicTacToeGame(BaseGame):
         for i in range(len(board)):
             if board[i] != symbol:
                 continue
-            
+
             r, c = divmod(i, size)
-            
+
             # Directions: (dr, dc)
             directions = [(0, 1), (1, 0), (1, 1), (1, -1)]
-            
+
             for dr, dc in directions:
                 count = 1
                 for step in range(1, win_len):
