@@ -77,7 +77,13 @@ class EvolutionEngine:
                     if not moves:
                         break
 
-                    board_snapshot = list(state.metadata["board"])
+                    if hasattr(state, "board"):
+                        board_snapshot = list(state.board)
+                    elif "board" in state.metadata:
+                        board_snapshot = list(state.metadata["board"])
+                    else:
+                        # Fallback for games without a clear 'board' list
+                        board_snapshot = []
                     if state.turn % 2 == 0:
                         # Individual plays as "X"
                         try:
