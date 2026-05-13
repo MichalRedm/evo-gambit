@@ -1,81 +1,98 @@
-from typing import List, Any, Dict
+from typing import List, Optional, Any, Dict
+from pydantic import Field
 from .base import BaseGame, GameState
 
-class TicTacToe(BaseGame):
-    """Implementation of Tic-Tac-Toe game."""
 
-    def get_initial_state(self) -> GameState:
+class TicTacToeState(GameState):
+    """Specific state for the Tic-Tac-Toe 9x9 game."""
+
+    board: List[Optional[str]] = Field(default_factory=lambda: [None] * 81)
+    current_player: int = 0
+    winner: Optional[int] = None
+
+
+class TicTacToeGame(BaseGame):
+    """
+    Implementation of Tic-Tac-Toe 9x9 (5-in-a-row) game.
+    Rules:
+    - 9x9 grid.
+    - 5 in a row to win.
+    - Players alternate turns.
+    """
+
+    def get_initial_state(self) -> TicTacToeState:
         """Initialize and return the starting state of the game."""
-        return GameState(
+        return TicTacToeState(
+            board=[None] * 81,
+            current_player=0,
+            winner=None,
             turn=0,
             history=[],
-            metadata={'board': [None] * 81}
         )
 
-    def get_legal_actions(self, state: ...) -> List[int]:
+    def get_legal_actions(self, state: TicTacToeState) -> List[int]:
         """Return a list of valid actions for the current state."""
-        board = state.metadata['board']
-        return [i for i, cell in enumerate(board) if cell is None]
+        if state.winner is not None:
+            return []
+        return [i for i, cell in enumerate(state.board) if cell is None]
 
-    def apply_action(self, state: GameState, action: int) -> GameState:
+    def apply_action(self, state: TicTacToeState, action: int) -> TicTacToeState:
         """Apply an action to the state and return the resulting state."""
-        if action not in self.get_legal_actions(state):
-            raise ValueError(f"Invalid action: {action}. Must be an empty cell.")
+        if action < 0 or action >= 81 or state.board[action] is not None:
+            raise ValueError(f"Invalid action: {action}. Must be an empty cell index (0-80).")
 
-        new_board = list(state.metadata['board'])
-        # Determine which player is moving
-        # turn 0 -> player 0, turn 1 -> player 1, etc.
-        current_player = state.turn % 2
-        symbol = "X" if current_player == 0 else "O"
+        new_state = state.model_copy(deep=True)
         
-        new_board[action] = symbol
+        symbol = "X" if state.current_player == 0 else "O"
+        new_state.board[action] = symbol
+        new_state.history.append(action)
+        new_state.turn += 1
         
-        new_history = state.history + [action]
-        new_turn = state.turn + 1
+        # Check for win or draw
+        if self._check_win(new_state.board, symbol):
+            new_state.winner = state.current_player
+        elif None not in new_state.board:
+            new_state.winner = -1  # Tie
+        else:
+            new_state.current_player = 1 - state.current_player
         
-        return GameState(
-            turn=new_turn,
-            history=new_history,
-            metadata={'board': new_board}
-        )
+        return new_state
 
-    def is_terminal(self, state: GameState) -> bool:
+    def is_terminal(self, state: TicTacToeState) -> bool:
         """Return True if the game has ended."""
-        board = state.metadata['board']
-        
-        # Check for win
-        if self._check_win(board, "X") or self._check_win(board, "O"):
-            return True
-            
-        # Check for draw (no moves left)
-        if None not in board:
-            return True
-            
-        return False
+        return state.winner is not None
 
-    def get_reward(self, state: GameState, player_id: int) -> float:
+    def get_reward(self, state: TicTacToeState, player_id: int) -> float:
         """Return the reward for a specific player in the given state."""
-        board = state.metadata['board']
-        player_symbol = "X" if player_id == 0 else "O"
-        opponent_symbol = "O" if player_id == 0 else "X"
+        if state.winner is None:
+            return 0.0
+        if state.winner == -1:
+            return 0.0
+        return 1.0 if state.winner == player_id else -1.0
 
-        if self._check_win(board, player_symbol):
-            return 1.0
-        if self._check_win(board, opponent_symbol):
-            return -1.0
-        return 0.0
-
-    def render(self, state: GameState) -> str:
+    def render(self, state: TicTacToeState) -> str:
         """Return a string representation of the 9x9 state."""
-        board = state.metadata['board']
         size = 9
-        rows = []
+        res = []
+        res.append(f"Turn: {state.turn}")
+        res.append(f"Current Player: P{state.current_player} ({'X' if state.current_player == 0 else 'O'})")
+        
+        board_str = []
         for r in range(size):
-            row_cells = [board[r * size + c] if board[r * size + c] else "." for c in range(size)]
-            rows.append(" | ".join(row_cells))
-        return "\n".join(rows)
+            row_cells = [state.board[r * size + c] if state.board[r * size + c] else "." for c in range(size)]
+            board_str.append(" ".join(row_cells))
+        
+        res.append("\n".join(board_str))
+        
+        if state.winner is not None:
+            if state.winner == -1:
+                res.append("GAME OVER: Draw!")
+            else:
+                res.append(f"GAME OVER: P{state.winner} WINS!")
+                
+        return "\n".join(res)
 
-    def _check_win(self, board: List[Any], symbol: str) -> bool:
+    def _check_win(self, board: List[Optional[str]], symbol: str) -> bool:
         size = 9
         win_len = 5
         for i in range(len(board)):

@@ -2,6 +2,7 @@
 from .base import BaseGame, GameState
 from .cheater import CheaterGame, CheaterState
 from .rps import RPSGame, RPSState
+from .tictactoe import TicTacToeGame, TicTacToeState
 
 __all__ = [
     "BaseGame",
@@ -10,4 +11,6 @@ __all__ = [
     "CheaterState",
     "RPSGame",
     "RPSState",
+    "TicTacToeGame",
+    "TicTacToeState",
 ]
