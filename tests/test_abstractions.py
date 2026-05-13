@@ -1,5 +1,5 @@
-from src.evo_gambit.game.base import GameState
-from src.evo_gambit.llm.base import LLMResponse
+from evo_gambit.game.base import GameState
+from evo_gambit.llm.base import LLMResponse
 
 
 def test_game_state_initialization():

@@ -4,4 +4,6 @@ ruff
 openai
 anthropic
 google-generativeai
+litellm
 pytest
+pytest-asyncio
