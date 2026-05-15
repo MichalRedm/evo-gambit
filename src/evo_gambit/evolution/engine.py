@@ -107,7 +107,7 @@ class EvolutionEngine:
 
         total_fitness = 0.0
         game_proxy = GameProxy(self.game)
-        
+
         for _ in range(num_trials):
             try:
                 state = self.game.get_initial_state()
@@ -117,7 +117,7 @@ class EvolutionEngine:
                         break
 
                     state_dict = state.model_dump()
-                    
+
                     if state.turn % 2 == 0:
                         # Individual plays
                         try:
