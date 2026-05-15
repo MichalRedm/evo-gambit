@@ -20,6 +20,38 @@ class StrategyCandidate:
         return self.code
 
 
+class GameProxy:
+    """
+    A proxy for the game engine that automatically converts
+    dictionary-based states (from LLM code) into rich GameState objects.
+    """
+
+    def __init__(self, game):
+        self.game = game
+
+    def _ensure_obj(self, state):
+        if isinstance(state, dict):
+            return self.game.get_initial_state().model_validate(state)
+        return state
+
+    def get_legal_actions(self, state):
+        return self.game.get_legal_actions(self._ensure_obj(state))
+
+    def apply_action(self, state, action):
+        # Returns a dict to keep the interface consistent for the LLM
+        new_state = self.game.apply_action(self._ensure_obj(state), action)
+        return new_state.model_dump()
+
+    def is_terminal(self, state):
+        return self.game.is_terminal(self._ensure_obj(state))
+
+    def get_reward(self, state, player_id):
+        return self.game.get_reward(self._ensure_obj(state), player_id)
+
+    def __getattr__(self, name):
+        return getattr(self.game, name)
+
+
 class EvolutionEngine:
     def __init__(self, game, operators, population_size: int = 10):
         self.game = game
@@ -74,6 +106,8 @@ class EvolutionEngine:
                 opp_select_func = None
 
         total_fitness = 0.0
+        game_proxy = GameProxy(self.game)
+        
         for _ in range(num_trials):
             try:
                 state = self.game.get_initial_state()
@@ -83,18 +117,18 @@ class EvolutionEngine:
                         break
 
                     state_dict = state.model_dump()
-
+                    
                     if state.turn % 2 == 0:
                         # Individual plays
                         try:
-                            # Pass state_dict, moves, and the game engine itself
-                            result = select_func(state_dict, moves, self.game)
+                            # Pass state_dict, moves, and the game proxy
+                            result = select_func(state_dict, moves, game_proxy)
                             if result in moves:
                                 best_move = result
                             else:
                                 # Fallback to scoring logic if it didn't return an action
                                 scored_moves = [
-                                    (select_func(state_dict, m, self.game), m)
+                                    (select_func(state_dict, m, game_proxy), m)
                                     for m in moves
                                 ]
                                 random.shuffle(scored_moves)
@@ -105,12 +139,12 @@ class EvolutionEngine:
                         # Opponent plays
                         if opp_select_func:
                             try:
-                                result = opp_select_func(state_dict, moves, self.game)
+                                result = opp_select_func(state_dict, moves, game_proxy)
                                 if result in moves:
                                     best_move = result
                                 else:
                                     scored_moves = [
-                                        (opp_select_func(state_dict, m, self.game), m)
+                                        (opp_select_func(state_dict, m, game_proxy), m)
                                         for m in moves
                                     ]
                                     random.shuffle(scored_moves)
