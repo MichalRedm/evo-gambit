@@ -67,6 +67,7 @@ evo-gambit run --game <game_key> --model <model_identifier> --pop-size <size> --
 - `--pop-size`, `-p`: The size of the population. Default: `10`.
 - `--gens`, `-n`: The number of generations to run. Default: `5`.
 - `--concurrency`, `-c`: Maximum number of concurrent LLM requests. Use lower values if you hit rate limits. Default: `5`.
+- `--delay`, `-d`: Delay between requests in seconds. Useful for staying under TPM/RPM limits. Default: `0.0`.
 
 **Example:**
 ```bash

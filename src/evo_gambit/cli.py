@@ -43,6 +43,9 @@ def run(
     concurrency: int = typer.Option(
         5, "--concurrency", "-c", help="Max concurrent LLM requests"
     ),
+    delay: float = typer.Option(
+        0.0, "--delay", "-d", help="Delay between requests in seconds"
+    ),
 ):
     """Run an evolutionary experiment."""
     if game_key not in GAMES:
@@ -57,7 +60,9 @@ def run(
 
     async def evolve():
         # 1. Setup LLM and Operators
-        llm = LiteLLM(model_name=model, max_concurrency=concurrency)
+        llm = LiteLLM(
+            model_name=model, max_concurrency=concurrency, request_delay=delay
+        )
         operators = LLMGeneticOperators(llm=llm)
 
         # 2. Setup Game

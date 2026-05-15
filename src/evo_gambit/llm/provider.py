@@ -1,5 +1,7 @@
 import asyncio
 import litellm
+import random
+import re
 from .base import BaseLLM, LLMResponse
 
 
@@ -10,9 +12,12 @@ class LiteLLM(BaseLLM):
     using a standardized interface.
     """
 
-    def __init__(self, model_name: str, max_concurrency: int = 5):
+    def __init__(
+        self, model_name: str, max_concurrency: int = 5, request_delay: float = 0.0
+    ):
         super().__init__(model_name)
         self.semaphore = asyncio.Semaphore(max_concurrency)
+        self.request_delay = request_delay
 
     async def generate(self, prompt: str, **kwargs) -> LLMResponse:
         """
@@ -22,11 +27,15 @@ class LiteLLM(BaseLLM):
             prompt: The input text.
             **kwargs: Model-specific arguments (temperature, max_tokens, etc.).
         """
-        max_retries = 3
-        retry_delay = 2
+        max_retries = 5
+        base_delay = 2.0
 
         for attempt in range(max_retries):
             async with self.semaphore:
+                # Apply fixed per-request delay if specified
+                if self.request_delay > 0:
+                    await asyncio.sleep(self.request_delay)
+
                 try:
                     response = await litellm.acompletion(
                         model=self.model_name,
@@ -46,13 +55,26 @@ class LiteLLM(BaseLLM):
                         },
                     )
                 except Exception as e:
-                    # Check for rate limit error (status 429)
+                    error_msg = str(e).lower()
                     is_rate_limit = (
-                        "429" in str(e) or "rate_limit_exceeded" in str(e).lower()
+                        "429" in error_msg or "rate_limit_exceeded" in error_msg
                     )
 
                     if is_rate_limit and attempt < max_retries - 1:
-                        wait_time = retry_delay * (2**attempt)
+                        # Exponential backoff with jitter
+                        wait_time = (base_delay * (2**attempt)) + (random.random() * 2)
+
+                        # Try to extract wait time from message if possible (e.g. "try again in 682.5ms")
+                        match = re.search(r"try again in ([\d\.]+)s", error_msg)
+                        if match:
+                            wait_time = max(wait_time, float(match.group(1)) + 0.5)
+                        elif "ms" in error_msg:
+                            ms_match = re.search(r"try again in ([\d\.]+)ms", error_msg)
+                            if ms_match:
+                                wait_time = max(
+                                    wait_time, (float(ms_match.group(1)) / 1000.0) + 0.5
+                                )
+
                         await asyncio.sleep(wait_time)
                         continue
 
