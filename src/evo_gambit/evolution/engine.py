@@ -1,6 +1,7 @@
 import asyncio
 import random
 import math
+import copy
 from typing import List
 
 
@@ -18,6 +19,76 @@ class StrategyCandidate:
 
     def __str__(self):
         return self.code
+
+
+class RandomCandidate(StrategyCandidate):
+    """A fixed strategy that picks random actions, used as a baseline anchor."""
+
+    def __init__(self, elo=1200.0):
+        super().__init__(
+            "def select_action(state, legal_actions, engine): import random; return random.choice(legal_actions)"
+        )
+        self.fitness.values = (float(elo),)
+        self.fitness.valid = True
+
+
+class EloEvaluator:
+    def __init__(self, k_factor: float = 32.0):
+        self.k_factor = k_factor
+
+    def get_expected_score(self, r_a: float, r_b: float) -> float:
+        return 1 / (1 + 10 ** ((r_b - r_a) / 400))
+
+    def update_ratings(
+        self,
+        ind_a: StrategyCandidate,
+        ind_b: StrategyCandidate,
+        score_a: float,
+        update_b: bool = True,
+    ):
+        r_a = ind_a.fitness.values[0]
+        r_b = ind_b.fitness.values[0]
+
+        e_a = self.get_expected_score(r_a, r_b)
+
+        new_r_a = r_a + self.k_factor * (score_a - e_a)
+        ind_a.fitness.values = (new_r_a,)
+
+        if update_b:
+            new_r_b = r_b + self.k_factor * ((1.0 - score_a) - (1.0 - e_a))
+            ind_b.fitness.values = (new_r_b,)
+
+
+class HallOfFame:
+    def __init__(self, max_size: int = 20, num_all_time: int = 5):
+        self.max_size = max_size
+        self.num_all_time = num_all_time
+        self.members: List[StrategyCandidate] = []
+
+    def add(self, individual: StrategyCandidate):
+        # Deep copy to freeze the state and code
+        new_member = copy.deepcopy(individual)
+        new_member.fitness.valid = True
+        self.members.append(new_member)
+        self._limit_size()
+
+    def _limit_size(self):
+        if len(self.members) <= self.max_size:
+            return
+
+        # Sort by Elo to identify all-time best
+        self.members.sort(key=lambda x: x.fitness.values[0], reverse=True)
+        top_members = self.members[: self.num_all_time]
+        others = self.members[self.num_all_time :]
+
+        # Keep the best among others to maintain a high-quality archive
+        others.sort(key=lambda x: x.fitness.values[0], reverse=True)
+        self.members = top_members + others[: (self.max_size - self.num_all_time)]
+
+    def sample(self, k: int = 1) -> List[StrategyCandidate]:
+        if not self.members:
+            return []
+        return random.sample(self.members, min(k, len(self.members)))
 
 
 class GameProxy:
@@ -53,13 +124,34 @@ class GameProxy:
 
 
 class EvolutionEngine:
-    def __init__(self, game, operators, population_size: int = 10):
+    def __init__(
+        self,
+        game,
+        operators,
+        population_size: int = 10,
+        elo_k_factor: float = 32.0,
+        anchor_elo: float = 1200.0,
+        hof_max_size: int = 20,
+        hof_num_all_time: int = 5,
+        num_matches_pop: int = 4,
+        num_matches_hof: int = 4,
+        num_matches_anchor: int = 2,
+    ):
         self.game = game
         self.operators = operators
         self.population_size = population_size
+
+        # Evaluation parameters
+        self.num_matches_pop = num_matches_pop
+        self.num_matches_hof = num_matches_hof
+        self.num_matches_anchor = num_matches_anchor
+
+        self.elo_evaluator = EloEvaluator(k_factor=elo_k_factor)
+        self.hof = HallOfFame(max_size=hof_max_size, num_all_time=hof_num_all_time)
+        self.anchor = RandomCandidate(elo=anchor_elo)
+
         self.population: List[StrategyCandidate] = []
         self._initial_evaluated = False
-        self.previous_best: StrategyCandidate = None
 
     def _tournament_selection(
         self, population: List[StrategyCandidate], k: int = 3
@@ -73,115 +165,112 @@ class EvolutionEngine:
             selected.append(StrategyCandidate(winner.code))
         return selected
 
-    def evaluate_fitness(
+    def play_match(
         self,
-        individual: StrategyCandidate,
-        opponent: StrategyCandidate = None,
-        num_trials: int = 5,
-    ):
-        # FIX: Single dictionary for globals/locals to solve 'random'/'math' scoping
-        env = {"math": math, "random": random}
-        length_penalty = len(individual.code) * 0.0001
-
-        try:
-            exec(individual.code, env)
-            select_func = env.get("select_action")
-            if select_func is None:
-                # Fallback to score_cell for backward compatibility or if LLM makes a mistake
-                select_func = env.get("score_cell")
-        except Exception:
-            individual.fitness.values = (-10.0 - length_penalty,)
-            individual.fitness.valid = True
-            return individual.fitness.values
-
-        opp_select_func = None
-        if opponent is not None:
-            opp_env = {"math": math, "random": random}
-            try:
-                exec(opponent.code, opp_env)
-                opp_select_func = opp_env.get("select_action") or opp_env.get(
-                    "score_cell"
-                )
-            except Exception:
-                opp_select_func = None
-
-        total_fitness = 0.0
+        p0: StrategyCandidate,
+        p1: StrategyCandidate,
+    ) -> float:
+        """Plays a single match between two strategies and returns the score for p0 (1.0 for win, 0.5 for draw, 0.0 for loss)."""
+        env0 = {"math": math, "random": random}
+        env1 = {"math": math, "random": random}
         game_proxy = GameProxy(self.game)
 
-        for _ in range(num_trials):
-            try:
-                state = self.game.get_initial_state()
-                while not self.game.is_terminal(state):
-                    moves = self.game.get_legal_actions(state)
-                    if not moves:
-                        break
+        try:
+            exec(p0.code, env0)
+            select0 = env0.get("select_action") or env0.get("score_cell")
+        except Exception:
+            return 0.0  # p0 fails to compile/init
 
-                    state_dict = state.model_dump()
+        try:
+            exec(p1.code, env1)
+            select1 = env1.get("select_action") or env1.get("score_cell")
+        except Exception:
+            return 1.0  # p1 fails, p0 wins
 
-                    if state.turn % 2 == 0:
-                        # Individual plays
-                        try:
-                            # Pass state_dict, moves, and the game proxy
-                            result = select_func(state_dict, moves, game_proxy)
-                            if result in moves:
-                                best_move = result
-                            else:
-                                # Fallback to scoring logic if it didn't return an action
-                                scored_moves = [
-                                    (select_func(state_dict, m, game_proxy), m)
-                                    for m in moves
-                                ]
-                                random.shuffle(scored_moves)
-                                best_move = max(scored_moves, key=lambda x: x[0])[1]
-                        except Exception:
-                            best_move = random.choice(moves)
+        try:
+            state = self.game.get_initial_state()
+            while not self.game.is_terminal(state):
+                moves = self.game.get_legal_actions(state)
+                if not moves:
+                    break
+
+                state_dict = state.model_dump()
+                current_player_idx = state.turn % 2
+                current_select = select0 if current_player_idx == 0 else select1
+
+                try:
+                    result = current_select(state_dict, moves, game_proxy)
+                    if result in moves:
+                        best_move = result
                     else:
-                        # Opponent plays
-                        if opp_select_func:
-                            try:
-                                result = opp_select_func(state_dict, moves, game_proxy)
-                                if result in moves:
-                                    best_move = result
-                                else:
-                                    scored_moves = [
-                                        (opp_select_func(state_dict, m, game_proxy), m)
-                                        for m in moves
-                                    ]
-                                    random.shuffle(scored_moves)
-                                    best_move = max(scored_moves, key=lambda x: x[0])[1]
-                            except Exception:
-                                best_move = random.choice(moves)
-                        else:
-                            best_move = random.choice(moves)
+                        # Fallback to scoring logic
+                        scored_moves = [
+                            (current_select(state_dict, m, game_proxy), m)
+                            for m in moves
+                        ]
+                        random.shuffle(scored_moves)
+                        best_move = max(scored_moves, key=lambda x: x[0])[1]
+                except Exception:
+                    best_move = random.choice(moves)
 
-                    state = self.game.apply_action(state, best_move)
+                state = self.game.apply_action(state, best_move)
 
-                # Reward for Player 0
-                total_fitness += self.game.get_reward(state, 0)
-            except Exception:
-                total_fitness -= 2.0
+            reward = self.game.get_reward(state, 0)
+            # Map reward to score: 1.0 -> 1.0, 0.0 -> 0.5, -1.0 -> 0.0
+            if reward > 0:
+                return 1.0
+            elif reward < 0:
+                return 0.0
+            else:
+                return 0.5
+        except Exception:
+            return 0.0
 
-        avg_fitness = total_fitness / num_trials
-        individual.fitness.values = (avg_fitness - length_penalty,)
+    def evaluate_individual(self, individual: StrategyCandidate):
+        """Evaluates an individual by playing matches against Population, HoF, and Anchor."""
+        # 1. Matches against population
+        pop_opponents = random.sample(
+            self.population, min(self.num_matches_pop, len(self.population))
+        )
+        for opp in pop_opponents:
+            if opp == individual:
+                continue
+            score = self.play_match(individual, opp)
+            self.elo_evaluator.update_ratings(individual, opp, score)
+
+        # 2. Matches against Hall of Fame
+        hof_opponents = self.hof.sample(self.num_matches_hof)
+        for opp in hof_opponents:
+            score = self.play_match(individual, opp)
+            # We update both, but HoF is code-frozen, its Elo evolves to reflect current pop strength
+            self.elo_evaluator.update_ratings(individual, opp, score)
+
+        # 3. Matches against Anchor
+        for _ in range(self.num_matches_anchor):
+            score = self.play_match(individual, self.anchor)
+            # Anchor Elo is FIXED
+            self.elo_evaluator.update_ratings(
+                individual, self.anchor, score, update_b=False
+            )
+
         individual.fitness.valid = True
-        return individual.fitness.values
 
     async def evolve_generation(
         self, initial_population: List[StrategyCandidate] = None
     ):
         if initial_population is not None:
             self.population = initial_population
-
-        # Initial evaluation
-        if not self._initial_evaluated:
+            # Initialize Elos for initial population if not set
             for ind in self.population:
-                self.evaluate_fitness(ind, opponent=random.choice(self.population))
-            self._initial_evaluated = True
-            self.previous_best = max(
-                self.population, key=lambda ind: ind.fitness.values[0]
-            )
+                if ind.fitness.values == (0.0,):
+                    ind.fitness.values = (self.anchor.fitness.values[0],)
 
         # 1. Selection
+        if not self._initial_evaluated:
+            for ind in self.population:
+                self.evaluate_individual(ind)
+            self._initial_evaluated = True
+
         offspring_seeds = self._tournament_selection(self.population)
         new_population_tasks = []
 
@@ -211,14 +300,24 @@ class EvolutionEngine:
 
         offspring = await asyncio.gather(*new_population_tasks)
 
-        # 3. Evaluate offspring against the previous best
+        # 3. Initialize offspring Elo from average of parents
+        avg_pop_elo = sum(ind.fitness.values[0] for ind in self.population) / len(
+            self.population
+        )
         for ind in offspring:
-            self.evaluate_fitness(ind, opponent=self.previous_best)
+            # Start slightly below average to ensure they have to "prove" themselves
+            ind.fitness.values = (avg_pop_elo - 10.0,)
 
-        # 4. ELITISM: Combine parents and children, keep the absolute best
+        # 4. Evaluate offspring
+        for ind in offspring:
+            self.evaluate_individual(ind)
+
+        # 5. ELITISM: Combine parents and children, keep the absolute best
         combined = self.population + offspring
         combined.sort(key=lambda x: x.fitness.values[0], reverse=True)
         self.population = combined[: self.population_size]
 
-        self.previous_best = self.population[0]
+        # 6. Update Hall of Fame
+        self.hof.add(self.population[0])
+
         return self.population
