@@ -72,6 +72,16 @@ class TicTacToeGame(BaseGame):
             return 0.0
         return 1.0 if state.winner == player_id else -1.0
 
+    def get_rules(self) -> str:
+        """Return a string describing the rules of the game."""
+        return (
+            "Tic-Tac-Toe 9x9 (5-in-a-row):\n"
+            "- 9x9 grid.\n"
+            "- 5 in a row (horizontal, vertical, or diagonal) to win.\n"
+            "- Players alternate turns (X and O).\n"
+            "- Actions are cell indices from 0 to 80.\n"
+        )
+
     def render(self, state: TicTacToeState) -> str:
         """Return a string representation of the 9x9 state."""
         size = 9

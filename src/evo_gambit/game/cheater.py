@@ -189,6 +189,15 @@ class CheaterGame(BaseGame):
             return 0.0
         return 1.0 if state.winner == player_id else -1.0
 
+    def get_rules(self) -> str:
+        """Return a string describing the rules of the game."""
+        return (
+            "Cheater Game (Stochastic & Adversarial):\n"
+            "- Each turn, you can either 'Play Fair' (0) or 'Cheat' (1).\n"
+            "- Cheating gives higher reward but has a chance of being caught.\n"
+            "- If caught, you get a large penalty and the game ends.\n"
+        )
+
     def render(self, state: CheaterState, viewer_id: Optional[int] = None) -> str:
         res = []
         res.append(f"Turn: {state.turn}")

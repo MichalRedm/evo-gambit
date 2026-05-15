@@ -53,20 +53,25 @@ class EvolutionEngine:
 
         try:
             exec(individual.code, env)
-            score_func = env["score_cell"]
+            select_func = env.get("select_action")
+            if select_func is None:
+                # Fallback to score_cell for backward compatibility or if LLM makes a mistake
+                select_func = env.get("score_cell")
         except Exception:
             individual.fitness.values = (-10.0 - length_penalty,)
             individual.fitness.valid = True
             return individual.fitness.values
 
-        opp_score_func = None
+        opp_select_func = None
         if opponent is not None:
             opp_env = {"math": math, "random": random}
             try:
                 exec(opponent.code, opp_env)
-                opp_score_func = opp_env.get("score_cell")
+                opp_select_func = opp_env.get("select_action") or opp_env.get(
+                    "score_cell"
+                )
             except Exception:
-                opp_score_func = None
+                opp_select_func = None
 
         total_fitness = 0.0
         for _ in range(num_trials):
@@ -77,34 +82,40 @@ class EvolutionEngine:
                     if not moves:
                         break
 
-                    if hasattr(state, "board"):
-                        board_snapshot = list(state.board)
-                    elif "board" in state.metadata:
-                        board_snapshot = list(state.metadata["board"])
-                    else:
-                        # Fallback for games without a clear 'board' list
-                        board_snapshot = []
+                    state_dict = state.model_dump()
+
                     if state.turn % 2 == 0:
-                        # Individual plays as "X"
+                        # Individual plays
                         try:
-                            # Ties are broken randomly to prevent deterministic loops
-                            scored_moves = [
-                                (score_func(board_snapshot, m), m) for m in moves
-                            ]
-                            random.shuffle(scored_moves)
-                            best_move = max(scored_moves, key=lambda x: x[0])[1]
-                        except Exception:
-                            best_move = random.choice(moves)
-                    else:
-                        # Opponent plays as "O"
-                        if opp_score_func:
-                            try:
+                            # We allow the strategy to either return an action directly
+                            # or be a scoring function (for compatibility)
+                            result = select_func(state_dict, moves)
+                            if result in moves:
+                                best_move = result
+                            else:
+                                # If it returned a number, treat it as a scoring function for each move
+                                # (This handles the case where LLM generates old-style code)
                                 scored_moves = [
-                                    (opp_score_func(board_snapshot, m), m)
-                                    for m in moves
+                                    (select_func(state_dict, m), m) for m in moves
                                 ]
                                 random.shuffle(scored_moves)
                                 best_move = max(scored_moves, key=lambda x: x[0])[1]
+                        except Exception:
+                            best_move = random.choice(moves)
+                    else:
+                        # Opponent plays
+                        if opp_select_func:
+                            try:
+                                result = opp_select_func(state_dict, moves)
+                                if result in moves:
+                                    best_move = result
+                                else:
+                                    scored_moves = [
+                                        (opp_select_func(state_dict, m), m)
+                                        for m in moves
+                                    ]
+                                    random.shuffle(scored_moves)
+                                    best_move = max(scored_moves, key=lambda x: x[0])[1]
                             except Exception:
                                 best_move = random.choice(moves)
                         else:
@@ -112,7 +123,7 @@ class EvolutionEngine:
 
                     state = self.game.apply_action(state, best_move)
 
-                # Reward for Player 0 ("X")
+                # Reward for Player 0
                 total_fitness += self.game.get_reward(state, 0)
             except Exception:
                 total_fitness -= 2.0

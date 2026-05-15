@@ -121,6 +121,15 @@ class RPSGame(BaseGame):
             return 0.0
         return 1.0 if state.winner == player_id else -1.0
 
+    def get_rules(self) -> str:
+        """Return a string describing the rules of the game."""
+        return (
+            "Rock Paper Scissors:\n"
+            "- Classic game played over multiple rounds.\n"
+            "- Actions: 0 (Rock), 1 (Paper), 2 (Scissors).\n"
+            "- Rock beats Scissors, Scissors beats Paper, Paper beats Rock.\n"
+        )
+
     def render(self, state: RPSState, viewer_id: Optional[int] = None) -> str:
         res = []
         res.append(f"Round: {state.round_number}/{3 * state.n}")

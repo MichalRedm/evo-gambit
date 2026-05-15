@@ -59,28 +59,27 @@ def run(
     console.print(f"Generations: {gens}")
 
     async def evolve():
+        # 2. Setup Game
+        game = GAMES[game_key]()
+
         # 1. Setup LLM and Operators
         llm = LiteLLM(
             model_name=model, max_concurrency=concurrency, request_delay=delay
         )
-        operators = LLMGeneticOperators(llm=llm)
+        operators = LLMGeneticOperators(llm=llm, game_context=game.get_rules())
 
-        # 2. Setup Game
-        game = GAMES[game_key]()
+        # 3. Initial Population
+        population = [
+            StrategyCandidate(
+                "def select_action(state, legal_actions): import random; return random.choice(legal_actions)"
+            )
+            for _ in range(pop_size)
+        ]
 
-        # 3. Setup Engine
+        # 4. Setup Engine
         engine = EvolutionEngine(
             game=game, operators=operators, population_size=pop_size
         )
-
-        # 4. Initial Population (seed with a simple random strategy)
-        initial_code = """
-def score_cell(board_state, cell_index):
-    import random
-    return random.random()
-"""
-        population = [StrategyCandidate(code=initial_code) for _ in range(pop_size)]
-
         with Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),

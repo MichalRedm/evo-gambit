@@ -40,6 +40,11 @@ class BaseGame(ABC):
         pass
 
     @abstractmethod
+    def get_rules(self) -> str:
+        """Return a string describing the rules of the game."""
+        pass
+
+    @abstractmethod
     def render(self, state: GameState) -> str:
         """Return a string representation of the state (useful for LLM context)."""
         pass
