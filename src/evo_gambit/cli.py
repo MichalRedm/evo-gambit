@@ -46,6 +46,23 @@ def run(
     delay: float = typer.Option(
         0.0, "--delay", "-d", help="Delay between requests in seconds"
     ),
+    elo_k_factor: float = typer.Option(32.0, "--elo-k", help="Elo K-factor"),
+    anchor_elo: float = typer.Option(
+        1200.0, "--anchor-elo", help="Elo of the baseline Random strategy"
+    ),
+    hof_max_size: int = typer.Option(20, "--hof-size", help="Max Hall of Fame size"),
+    hof_num_all_time: int = typer.Option(
+        5, "--hof-all-time", help="Number of all-time best strategies to keep in HoF"
+    ),
+    matches_pop: int = typer.Option(
+        4, "--m-pop", help="Number of matches against population per round"
+    ),
+    matches_hof: int = typer.Option(
+        4, "--m-hof", help="Number of matches against HoF per round"
+    ),
+    matches_anchor: int = typer.Option(
+        2, "--m-anchor", help="Number of matches against Anchor per round"
+    ),
 ):
     """Run an evolutionary experiment."""
     if game_key not in GAMES:
@@ -78,7 +95,16 @@ def run(
 
         # 4. Setup Engine
         engine = EvolutionEngine(
-            game=game, operators=operators, population_size=pop_size
+            game=game,
+            operators=operators,
+            population_size=pop_size,
+            elo_k_factor=elo_k_factor,
+            anchor_elo=anchor_elo,
+            hof_max_size=hof_max_size,
+            hof_num_all_time=hof_num_all_time,
+            num_matches_pop=matches_pop,
+            num_matches_hof=matches_hof,
+            num_matches_anchor=matches_anchor,
         )
         with Progress(
             SpinnerColumn(),
