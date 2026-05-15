@@ -39,10 +39,38 @@ The project is designed with modularity and extensibility in mind:
 2. Activate the virtual environment:
    - Windows: `.venv\Scripts\activate`
    - Unix/macOS: `source .venv/bin/activate`
-3. Install dependencies:
+3. Install dependencies and the package:
    ```bash
    pip install -r requirements.txt
+   pip install -e .
    ```
+
+## Usage
+
+The project provides a CLI tool named `evo-gambit` to interact with the system.
+
+### Listing Available Games
+To see which games are currently supported:
+```bash
+evo-gambit list-games
+```
+
+### Running Evolution
+To start an evolutionary experiment:
+```bash
+evo-gambit run --game <game_key> --model <model_identifier> --pop-size <size> --gens <number>
+```
+
+**Arguments:**
+- `--game`, `-g`: The game to evolve strategies for (e.g., `rps`, `cheater`, `tictactoe`). Default: `tictactoe`.
+- `--model`, `-m`: The LiteLLM model identifier (e.g., `ollama/phi3`, `gpt-4o`, `groq/llama3-8b-8192`). Default: `ollama/phi3`.
+- `--pop-size`, `-p`: The size of the population. Default: `10`.
+- `--gens`, `-n`: The number of generations to run. Default: `5`.
+
+**Example:**
+```bash
+evo-gambit run --game rps --pop-size 20 --gens 10 --model ollama/llama3
+```
 
 ## Development
 

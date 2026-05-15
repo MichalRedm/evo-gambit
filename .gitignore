@@ -172,6 +172,7 @@ __marimo__/
 !.agents/project_context.md
 !.agents/rules/
 !.agents/context/
+!.agents/skills/
 
 # Ignore agent session logs and archives
 .agents/archive/
