@@ -1,23 +1,26 @@
 # Project Context - Evo-Gambit
 
 ## Current Goal
-Setting up the repository skeleton, including abstraction layers for LLMs and games, CI/CD with ruff, and AI assistant configuration.
+Refactoring evolutionary logic to strategy-based action selection with Elo-based evaluation, Hall of Fame persistence, and engine-aware simulation (GameProxy).
 
 ## Implementation Details
 - **Architecture**: Modular Python library with abstraction layers for LLMs and Games.
-- **Key Technologies**: Python, Pydantic, Ruff, OpenAI/Anthropic/Google LLMs, GitHub Actions.
+- **Evolutionary Interface**: Strategies use `select_action(state, legal_actions, engine)` signature, allowing for game simulation and complex heuristics (e.g., minimax).
+- **Evaluation**: Elo rating system with anchors (Random strategy) and Hall of Fame (HoF) to prevent cyclical evolution and maintain quality.
+- **Key Technologies**: Python, Pydantic, Ruff, LiteLLM (multi-provider), Typer CLI.
 
 ## Repository Status
-- [x] Initialized .gitignore and README.md.
-- [x] Created requirements.txt and initialized .venv.
-- [x] Initialized .agents/ directory structure.
-- [x] Implement Game abstraction layer.
-- [x] Implement 'Cheater' game rules and logic.
-- [ ] Implement LLM abstraction layer.
-- [ ] Setup GitHub CI workflow.
-- [ ] Publish to GitHub.
+- [x] Initialized repository structure and CI/CD (Ruff/GitHub Actions).
+- [x] Implemented Game abstraction layer and multiple games (RPS, Cheater, TicTacToe 9x9).
+- [x] Implemented LLM abstraction layer with LiteLLM and rate-limiting resilience.
+- [x] Developed `evo-gambit` CLI for experimental control.
+- [x] Refactored evolutionary engine to support Elo evaluation and Hall of Fame.
+- [x] Implemented `GameProxy` to provide strategies with safe game simulation.
+- [ ] Implement persistent database for evolutionary history and strategy archiving.
+- [ ] Add support for multi-agent games and league-based evaluation.
 
 ## Critical Requirements
-- Extensibility: Adding a new LLM or a new Game should follow the standards defined in `.agents/rules/game_implementation.md`.
-- Semantic Evolution: Mutation and crossover must be handled by LLMs, not just random bit flips.
-- API Safety: Ensure API keys are never committed.
+- Extensibility: Adding a new LLM or a new Game should follow the standards defined in `.agents/rules/`.
+- Simulation Safety: Evolved strategies should interact with the game through `GameProxy` to ensure consistent state handling.
+- Deterministic Evaluation: Use fixed "anchor" strategies and Elo ratings to provide a stable fitness landscape.
+- API Resilience: Automatic retry and backoff for LLM provider rate limits.

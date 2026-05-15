@@ -10,6 +10,7 @@ When implementing a new game for the `evo-gambit` platform, follow these strict 
     - `apply_action(state, action)`
     - `is_terminal(state)`
     - `get_reward(state, player_id)`
+    - `get_rules()`
     - `render(state, viewer_id=None)`
 
 ## 2. Information Asymmetry

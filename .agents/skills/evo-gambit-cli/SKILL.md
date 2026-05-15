@@ -30,6 +30,12 @@ evo-gambit run [OPTIONS]
 - `--gens`, `-n` (INTEGER): Number of generations (default: 5).
 - `--concurrency`, `-c` (INTEGER): Max concurrent LLM requests (default: 5).
 - `--delay`, `-d` (FLOAT): Delay between requests in seconds (default: 0.0).
+- `--elo-k` (FLOAT): Elo K-factor (default: 32.0).
+- `--anchor-elo` (FLOAT): Initial Elo of the baseline Random strategy (default: 1200.0).
+- `--hof-size` (INTEGER): Max Hall of Fame size (default: 20).
+- `--m-pop` (INTEGER): Number of matches against current population per round (default: 4).
+- `--m-hof` (INTEGER): Number of matches against Hall of Fame per round (default: 4).
+- `--m-anchor` (INTEGER): Number of matches against Anchor (Random) per round (default: 2).
 
 #### Example:
 To run a small test on Rock-Paper-Scissors using a specific model:
