@@ -71,7 +71,7 @@ def run(
         # 3. Initial Population
         population = [
             StrategyCandidate(
-                "def select_action(state, legal_actions): import random; return random.choice(legal_actions)"
+                "def select_action(state, legal_actions, engine): import random; return random.choice(legal_actions)"
             )
             for _ in range(pop_size)
         ]

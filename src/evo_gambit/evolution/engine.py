@@ -87,16 +87,15 @@ class EvolutionEngine:
                     if state.turn % 2 == 0:
                         # Individual plays
                         try:
-                            # We allow the strategy to either return an action directly
-                            # or be a scoring function (for compatibility)
-                            result = select_func(state_dict, moves)
+                            # Pass state_dict, moves, and the game engine itself
+                            result = select_func(state_dict, moves, self.game)
                             if result in moves:
                                 best_move = result
                             else:
-                                # If it returned a number, treat it as a scoring function for each move
-                                # (This handles the case where LLM generates old-style code)
+                                # Fallback to scoring logic if it didn't return an action
                                 scored_moves = [
-                                    (select_func(state_dict, m), m) for m in moves
+                                    (select_func(state_dict, m, self.game), m)
+                                    for m in moves
                                 ]
                                 random.shuffle(scored_moves)
                                 best_move = max(scored_moves, key=lambda x: x[0])[1]
@@ -106,12 +105,12 @@ class EvolutionEngine:
                         # Opponent plays
                         if opp_select_func:
                             try:
-                                result = opp_select_func(state_dict, moves)
+                                result = opp_select_func(state_dict, moves, self.game)
                                 if result in moves:
                                     best_move = result
                                 else:
                                     scored_moves = [
-                                        (opp_select_func(state_dict, m), m)
+                                        (opp_select_func(state_dict, m, self.game), m)
                                         for m in moves
                                     ]
                                     random.shuffle(scored_moves)
