@@ -28,6 +28,7 @@ evo-gambit run [OPTIONS]
 - `--model`, `-m` (TEXT): The LiteLLM model identifier (default: `ollama/phi3`).
 - `--pop-size`, `-p` (INTEGER): Population size (default: 10).
 - `--gens`, `-n` (INTEGER): Number of generations (default: 5).
+- `--concurrency`, `-c` (INTEGER): Max concurrent LLM requests (default: 5).
 
 #### Example:
 To run a small test on Rock-Paper-Scissors using a specific model:

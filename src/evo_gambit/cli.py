@@ -40,6 +40,9 @@ def run(
     ),
     pop_size: int = typer.Option(10, "--pop-size", "-p", help="Population size"),
     gens: int = typer.Option(5, "--gens", "-n", help="Number of generations"),
+    concurrency: int = typer.Option(
+        5, "--concurrency", "-c", help="Max concurrent LLM requests"
+    ),
 ):
     """Run an evolutionary experiment."""
     if game_key not in GAMES:
@@ -54,7 +57,7 @@ def run(
 
     async def evolve():
         # 1. Setup LLM and Operators
-        llm = LiteLLM(model_name=model)
+        llm = LiteLLM(model_name=model, max_concurrency=concurrency)
         operators = LLMGeneticOperators(llm=llm)
 
         # 2. Setup Game

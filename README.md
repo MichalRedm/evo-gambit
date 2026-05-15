@@ -66,6 +66,7 @@ evo-gambit run --game <game_key> --model <model_identifier> --pop-size <size> --
 - `--model`, `-m`: The LiteLLM model identifier (e.g., `ollama/phi3`, `gpt-4o`, `groq/llama3-8b-8192`). Default: `ollama/phi3`.
 - `--pop-size`, `-p`: The size of the population. Default: `10`.
 - `--gens`, `-n`: The number of generations to run. Default: `5`.
+- `--concurrency`, `-c`: Maximum number of concurrent LLM requests. Use lower values if you hit rate limits. Default: `5`.
 
 **Example:**
 ```bash
