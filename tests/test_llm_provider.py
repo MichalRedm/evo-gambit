@@ -13,7 +13,10 @@ async def test_litellm_generate_success():
     mock_response.choices[0].finish_reason = "stop"
     mock_response.usage.model_dump.return_value = {"total_tokens": 100}
 
-    with patch("litellm.acompletion", return_value=mock_response) as mock_acompletion:
+    with patch("litellm.acompletion", return_value=mock_response) as mock_acompletion, \
+         patch("os.path.exists", return_value=False), \
+         patch("os.makedirs"), \
+         patch("builtins.open", MagicMock()):
         provider = LiteLLM(model_name="gpt-3.5-turbo")
         response = await provider.generate("Test prompt", temperature=0.5)
 

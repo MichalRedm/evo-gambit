@@ -1,6 +1,7 @@
 import pytest
 from unittest.mock import MagicMock
 from evo_gambit.evolution.engine import EvolutionEngine, StrategyCandidate
+from evo_gambit.evolution.evaluator import StrategyEvaluator
 from evo_gambit.game import RPSGame
 
 
@@ -16,10 +17,11 @@ class MockOperators:
 async def test_evolution_engine_init():
     game = RPSGame()
     operators = MockOperators()
-    engine = EvolutionEngine(game, operators, population_size=5)
+    evaluator = StrategyEvaluator(game)
+    engine = EvolutionEngine(game, operators, evaluator, population_size=5)
 
     assert engine.population_size == 5
-    assert engine.anchor.fitness.values[0] == 1200.0
+    assert engine.evaluator.anchor.fitness.values[0] == 1200.0
     assert engine.hof.max_size == 20
 
 
@@ -31,13 +33,17 @@ async def test_evolution_generation_elo_growth():
     game.get_reward = MagicMock(return_value=1.0)
 
     operators = MockOperators()
-    engine = EvolutionEngine(
+    evaluator = StrategyEvaluator(
         game,
-        operators,
-        population_size=4,
         num_matches_pop=1,
         num_matches_hof=0,
         num_matches_anchor=1,
+    )
+    engine = EvolutionEngine(
+        game,
+        operators,
+        evaluator,
+        population_size=4,
     )
 
     initial_pop = [
