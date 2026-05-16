@@ -29,3 +29,7 @@ Refactoring evolutionary logic to strategy-based action selection with Elo-based
 - Anytime Strategy Robustness: Strategies must call `decision.update()` early to guarantee a move is stored before potential timeout.
 - Deterministic Evaluation: Use fixed "anchor" strategies and Elo ratings to provide a stable fitness landscape.
 - API Resilience: Automatic retry and backoff for LLM provider rate limits.
+
+## Development Environment
+- **Virtual Environment**: Use the project-local `.venv` for all executions and dependency management.
+- **Commands**: Run modules using `.venv\Scripts\python -m <module>` (Windows) or `.venv/bin/python -m <module>` (Unix).
