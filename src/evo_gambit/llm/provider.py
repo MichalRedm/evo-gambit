@@ -5,10 +5,14 @@ import re
 import hashlib
 import json
 import os
-from typing import Any, Dict
+import instructor
+from typing import Any, Dict, Type, TypeVar
 from loguru import logger
+from pydantic import BaseModel
 from .base import BaseLLM, LLMResponse
 from .stats import global_usage_tracker
+
+T = TypeVar("T", bound=BaseModel)
 
 CACHE_DIR = ".cache/llm"
 
@@ -56,6 +60,13 @@ class LiteLLM(BaseLLM):
         self.semaphore = asyncio.Semaphore(max_concurrency)
         self.request_delay = request_delay
 
+        # Initialize Instructor client
+        self.client = instructor.from_provider(
+            "litellm/any",
+            async_client=True,
+            mode=instructor.Mode.MD_JSON,
+        )
+
         # Ensure cache directory exists
         if not os.path.exists(CACHE_DIR):
             os.makedirs(CACHE_DIR, exist_ok=True)
@@ -78,7 +89,14 @@ class LiteLLM(BaseLLM):
                 with open(cache_path, "r", encoding="utf-8") as f:
                     cached_data = json.load(f)
                 logger.debug(f"Cache hit for prompt: {cache_path}")
-                return LLMResponse(**cached_data)
+                response = LLMResponse(**cached_data)
+
+                # Update global stats for cache hit
+                global_usage_tracker.update(
+                    response.metadata.get("usage", {}), is_cache=True
+                )
+
+                return response
             except Exception as e:
                 logger.warning(f"Failed to load cache from {cache_path}: {e}")
 
@@ -148,3 +166,66 @@ class LiteLLM(BaseLLM):
                     raise RuntimeError(
                         f"LiteLLM generation failed for {self.model_name}: {str(e)}"
                     )
+
+    async def generate_structured(
+        self,
+        prompt: str,
+        response_model: Type[T],
+        system_prompt: str = "You are a game theory expert.",
+        **kwargs: Any,
+    ) -> T:
+        """
+        Generate a structured completion using Instructor with disk-based caching.
+        """
+        cache_path = self._get_cache_path(
+            prompt, response_model=str(response_model), **kwargs
+        )
+
+        # Try loading from cache
+        if os.path.exists(cache_path):
+            try:
+                with open(cache_path, "r", encoding="utf-8") as f:
+                    cached_data = json.load(f)
+                logger.debug(f"Structured Cache hit: {cache_path}")
+
+                # Update global stats for cache hit
+                global_usage_tracker.update(cached_data.get("_usage", {}), is_cache=True)
+
+                return response_model.model_validate(cached_data["data"])
+            except Exception as e:
+                logger.warning(
+                    f"Failed to load structured cache from {cache_path}: {e}"
+                )
+
+        async with self.semaphore:
+            if self.request_delay > 0:
+                await asyncio.sleep(self.request_delay)
+
+            try:
+                result = await self.client.create(
+                    model=self.model_name,
+                    messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": prompt},
+                    ],
+                    response_model=response_model,
+                    **kwargs,
+                )
+
+                # Save to cache
+                cache_entry = {
+                    "data": result.model_dump(),
+                    "_usage": {},  # Will be empty if we can't get it from 'result'
+                }
+
+                try:
+                    with open(cache_path, "w", encoding="utf-8") as f:
+                        json.dump(cache_entry, f, ensure_ascii=False, indent=2)
+                except Exception as e:
+                    logger.warning(f"Failed to save structured cache: {e}")
+
+                return result
+            except Exception as e:
+                raise RuntimeError(
+                    f"Instructor generation failed for {self.model_name}: {str(e)}"
+                )

@@ -13,10 +13,14 @@ class LLMUsageTracker:
     total_completion_tokens: int = 0
     total_cost: float = 0.0
     failed_requests: int = 0
+    cached_requests: int = 0
 
-    def update(self, usage_data: Dict[str, Any]):
+    def update(self, usage_data: Dict[str, Any], is_cache: bool = False):
         """Updates the counters with data from a successful LiteLLM response."""
         self.total_requests += 1
+        if is_cache:
+            self.cached_requests += 1
+
         self.total_prompt_tokens += usage_data.get("prompt_tokens", 0)
         self.total_completion_tokens += usage_data.get("completion_tokens", 0)
 
