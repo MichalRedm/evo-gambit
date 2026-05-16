@@ -1,11 +1,9 @@
 import asyncio
 import typer
-from dotenv import load_dotenv
-
-load_dotenv()
 from rich.console import Console
 from rich.table import Table
 from rich.progress import Progress, SpinnerColumn, TextColumn
+from dotenv import load_dotenv
 
 from evo_gambit.game import RPSGame, CheaterGame, TicTacToeGame
 from evo_gambit.evolution import EvolutionEngine, LLMGeneticOperators, StrategyCandidate
@@ -58,44 +56,61 @@ def run(
     hof_num_all_time: int = typer.Option(
         5, "--hof-all-time", help="Number of all-time best strategies to keep in HoF"
     ),
-    matches_pop: int = typer.Option(
-        4, "--m-pop", help="Number of matches against population per round"
-    ),
-    matches_hof: int = typer.Option(
-        4, "--m-hof", help="Number of matches against HoF per round"
-    ),
-    matches_anchor: int = typer.Option(
-        2, "--m-anchor", help="Number of matches against Anchor per round"
-    ),
-    time_limit: float = typer.Option(
-        0.1, "--time-limit", help="Execution time limit per move in seconds"
-    ),
 ):
-    """Run an evolutionary experiment."""
-    if game_key not in GAMES:
-        console.print(f"[red]Error: Game '{game_key}' not found.[/red]")
-        raise typer.Exit(1)
+    """Run evolutionary strategy generation."""
+    load_dotenv()
+    asyncio.run(
+        async_run(
+            game_key,
+            model,
+            pop_size,
+            gens,
+            concurrency,
+            delay,
+            elo_k_factor,
+            anchor_elo,
+            hof_max_size,
+            hof_num_all_time,
+        )
+    )
 
-    console.print("[bold green]Starting Evolution[/bold green]")
-    console.print(f"Game: [cyan]{game_key}[/cyan]")
-    console.print(f"Model: [magenta]{model}[/magenta]")
-    console.print(f"Population Size: {pop_size}")
-    console.print(f"Generations: {gens}")
 
-    async def evolve():
-        # 2. Setup Game
-        game = GAMES[game_key]()
+async def async_run(
+    game_key: str,
+    model: str,
+    pop_size: int,
+    gens: int,
+    concurrency: int,
+    delay: float,
+    elo_k_factor: float,
+    anchor_elo: float,
+    hof_max_size: int,
+    hof_num_all_time: int,
+):
+    async with Progress(
+        SpinnerColumn(),
+        TextColumn("[progress.description]{task.description}"),
+        console=console,
+    ) as progress:
+        # 1. Setup Game
+        if game_key not in GAMES:
+            console.print(f"[red]Error: Game '{game_key}' not found.[/red]")
+            return
+        game_cls = GAMES[game_key]
+        game = game_cls()
 
-        # 1. Setup LLM and Operators
+        # 2. Setup LLM & Operators
         llm = LiteLLM(
-            model_name=model, max_concurrency=concurrency, request_delay=delay
+            model_name=model,
+            max_concurrent=concurrency,
+            delay=delay,
         )
         operators = LLMGeneticOperators(llm=llm, game_context=game.get_rules())
 
         # 3. Initial Population (LLM-based with dynamic concepts)
         console.print("[yellow]Analyzing game and brainstorming concepts...[/yellow]")
         concepts = await operators.generate_concepts(n=pop_size)
-        
+
         console.print(f"[yellow]Generating {pop_size} initial strategies...[/yellow]")
         init_tasks = [operators.initialize(archetype=c) for c in concepts]
         init_codes = await asyncio.gather(*init_tasks)
@@ -105,40 +120,28 @@ def run(
         engine = EvolutionEngine(
             game=game,
             operators=operators,
-            population_size=pop_size,
+            pop_size=pop_size,
             elo_k_factor=elo_k_factor,
             anchor_elo=anchor_elo,
             hof_max_size=hof_max_size,
             hof_num_all_time=hof_num_all_time,
-            num_matches_pop=matches_pop,
-            num_matches_hof=matches_hof,
-            num_matches_anchor=matches_anchor,
-            time_limit=time_limit,
         )
-        with Progress(
-            SpinnerColumn(),
-            TextColumn("[progress.description]{task.description}"),
-            console=console,
-        ) as progress:
-            task = progress.add_task(description="Evolving...", total=gens)
 
-            for g in range(gens):
-                progress.update(task, description=f"Generation {g + 1}/{gens}")
-                population = await engine.evolve_generation(
-                    initial_population=population if g == 0 else None
-                )
+        # 5. Evolve
+        console.print(
+            f"Starting Evolution\nGame: {game_key}\nModel: {model}\nPopulation Size: {pop_size}\nGenerations: {gens}"
+        )
+        await engine.evolve(
+            gens=gens,
+            initial_population=population,
+            progress=progress,
+        )
 
-                best = population[0]
-                console.print(
-                    f"Gen {g + 1} Best Fitness: [yellow]{best.fitness.values[0]:.4f}[/yellow]"
-                )
-                progress.advance(task)
-
+        # 6. Results
         console.print("\n[bold green]Evolution Complete![/bold green]")
-        best = population[0]
-        console.print(f"Best Strategy Code:\n[blue]{best.code}[/blue]")
-
-    asyncio.run(evolve())
+        best = engine.hof.get_best_all_time(1)[0]
+        console.print(f"\n[bold]Best Strategy (Elo: {best.elo:.2f}):[/bold]")
+        console.print(best.source_code)
 
 
 if __name__ == "__main__":

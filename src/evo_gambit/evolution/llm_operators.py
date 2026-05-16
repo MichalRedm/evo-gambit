@@ -1,5 +1,3 @@
-import random
-import litellm
 import instructor
 from typing import List
 from pydantic import BaseModel, Field
@@ -34,8 +32,8 @@ class LLMGeneticOperators:
         # Initialize Instructor client with LiteLLM provider
         # Note: instructor's LiteLLM provider requires the model to be passed in each call
         self.client = instructor.from_provider(
-            "litellm/any", # Model name here is ignored by from_litellm
-            async_client=True
+            "litellm/any",  # Model name here is ignored by from_litellm
+            async_client=True,
         )
 
     async def generate_concepts(self, n: int) -> List[str]:
@@ -73,7 +71,10 @@ class LLMGeneticOperators:
         result = await self.client.create(
             model=self.llm.model_name,
             messages=[
-                {"role": "system", "content": "You are an expert game strategy developer."},
+                {
+                    "role": "system",
+                    "content": "You are an expert game strategy developer.",
+                },
                 {"role": "user", "content": prompt},
             ],
             response_model=StrategyOutput,
@@ -99,7 +100,10 @@ class LLMGeneticOperators:
         result = await self.client.create(
             model=self.llm.model_name,
             messages=[
-                {"role": "system", "content": "You are an expert game strategy developer."},
+                {
+                    "role": "system",
+                    "content": "You are an expert game strategy developer.",
+                },
                 {"role": "user", "content": prompt},
             ],
             response_model=StrategyOutput,
@@ -120,7 +124,10 @@ class LLMGeneticOperators:
         result = await self.client.create(
             model=self.llm.model_name,
             messages=[
-                {"role": "system", "content": "You are an expert game strategy developer."},
+                {
+                    "role": "system",
+                    "content": "You are an expert game strategy developer.",
+                },
                 {"role": "user", "content": prompt},
             ],
             response_model=StrategyOutput,
