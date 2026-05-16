@@ -2,25 +2,36 @@ import asyncio
 import litellm
 import random
 import re
+import hashlib
+import json
+import os
+from typing import Any, Dict
+from loguru import logger
 from .base import BaseLLM, LLMResponse
 from .stats import global_usage_tracker
 
+CACHE_DIR = ".cache/llm"
 
-def litellm_success_callback(kwargs, response_obj, start_time, end_time):
+
+def litellm_success_callback(
+    kwargs: Dict[str, Any], response_obj: Any, start_time: Any, end_time: Any
+):
     """Callback for successful LiteLLM requests."""
-    print(f"DEBUG: Success callback triggered for {kwargs.get('model')}")
+    logger.debug(f"LiteLLM Success: {kwargs.get('model')}")
     usage = getattr(response_obj, "usage", {})
     usage_dict = {}
     if usage:
         usage_dict = usage.model_dump() if hasattr(usage, "model_dump") else usage
 
     global_usage_tracker.update(usage_dict)
-    print(f"DEBUG: Usage updated: {usage_dict}")
+    logger.debug(f"Usage updated: {usage_dict}")
 
 
-def litellm_failure_callback(kwargs, completion_obj, start_time, end_time):
+def litellm_failure_callback(
+    kwargs: Dict[str, Any], completion_obj: Any, start_time: Any, end_time: Any
+):
     """Callback for failed LiteLLM requests."""
-    print(f"DEBUG: Failure callback triggered for {kwargs.get('model')}")
+    logger.error(f"LiteLLM Failure: {kwargs.get('model')}")
     global_usage_tracker.mark_failure()
 
 
@@ -44,15 +55,35 @@ class LiteLLM(BaseLLM):
         super().__init__(model_name)
         self.semaphore = asyncio.Semaphore(max_concurrency)
         self.request_delay = request_delay
+        
+        # Ensure cache directory exists
+        if not os.path.exists(CACHE_DIR):
+            os.makedirs(CACHE_DIR, exist_ok=True)
 
-    async def generate(self, prompt: str, **kwargs) -> LLMResponse:
-        """
-        Generate a completion using LiteLLM's acompletion.
+    def _get_cache_path(self, prompt: str, **kwargs: Any) -> str:
+        """Generates a unique cache path for a given prompt and parameters."""
+        data = {"prompt": prompt, "model": self.model_name, **kwargs}
+        cache_key = hashlib.md5(
+            json.dumps(data, sort_keys=True).encode()
+        ).hexdigest()
+        return os.path.join(CACHE_DIR, f"{cache_key}.json")
 
-        Args:
-            prompt: The input text.
-            **kwargs: Model-specific arguments (temperature, max_tokens, etc.).
+    async def generate(self, prompt: str, **kwargs: Any) -> LLMResponse:
         """
+        Generate a completion using LiteLLM's acompletion with disk-based caching.
+        """
+        cache_path = self._get_cache_path(prompt, **kwargs)
+        
+        # Try loading from cache
+        if os.path.exists(cache_path):
+            try:
+                with open(cache_path, "r", encoding="utf-8") as f:
+                    cached_data = json.load(f)
+                logger.debug(f"Cache hit for prompt: {cache_path}")
+                return LLMResponse(**cached_data)
+            except Exception as e:
+                logger.warning(f"Failed to load cache from {cache_path}: {e}")
+
         max_retries = 5
         base_delay = 2.0
 
@@ -70,7 +101,7 @@ class LiteLLM(BaseLLM):
                     )
 
                     content = response.choices[0].message.content
-                    return LLMResponse(
+                    result = LLMResponse(
                         content=content,
                         model_name=self.model_name,
                         metadata={
@@ -80,6 +111,16 @@ class LiteLLM(BaseLLM):
                             "finish_reason": response.choices[0].finish_reason,
                         },
                     )
+                    
+                    # Save to cache
+                    try:
+                        with open(cache_path, "w", encoding="utf-8") as f:
+                            json.dump(result.model_dump(), f, ensure_ascii=False, indent=2)
+                        logger.debug(f"Saved response to cache: {cache_path}")
+                    except Exception as e:
+                        logger.warning(f"Failed to save cache to {cache_path}: {e}")
+                        
+                    return result
                 except Exception as e:
                     error_msg = str(e).lower()
                     is_rate_limit = (
