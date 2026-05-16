@@ -20,6 +20,8 @@ warnings.filterwarnings("ignore", category=FutureWarning, module="google.generat
 # Force UTF-8 for Windows compatibility and rich formatting
 if sys.platform == "win32":
     sys.stdout.reconfigure(encoding='utf-8')
+
+app = typer.Typer(help="Evo-Gambit: Evolving game strategies using LLMs")
 console = Console(force_terminal=True)
 
 GAMES = {
