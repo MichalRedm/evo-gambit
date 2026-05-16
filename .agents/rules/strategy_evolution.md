@@ -5,9 +5,9 @@ Evolved strategies are the core product of the `evo-gambit` framework. To ensure
 ## 1. Function Signature
 Every evolved strategy MUST implement the following function:
 ```python
-def select_action(state: dict, legal_actions: list, engine: GameProxy, decision: Decision):
+def select_action(observation: dict, legal_actions: list, engine: GameProxy, decision: Decision, memory: dict):
 ```
-- **`state`**: A plain dictionary containing the current game state (e.g., `state['current_player']`).
+- **`observation`**: A filtered dictionary containing only visible information. Hidden information (e.g. opponent hand) is masked.
 - **`legal_actions`**: A list of valid moves available in the current turn.
 - **`engine`**: A proxy object providing simulation capabilities.
   Available methods:
@@ -16,6 +16,7 @@ def select_action(state: dict, legal_actions: list, engine: GameProxy, decision:
   - `engine.is_terminal(state)` -> bool
   - `engine.get_reward(state, player_id)` -> float
 - **`decision`**: A special object for storing the current best move.
+- **`memory`**: A dictionary that persists across all turns of a **single match**. Use it for opponent modeling and state tracking.
 
 ## 2. Anytime Algorithm & Decision Object
 Strategies are executed with a hard time limit. To ensure a valid move is returned even on timeout, strategies must use the `decision` object:

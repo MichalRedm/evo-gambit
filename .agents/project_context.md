@@ -5,7 +5,7 @@ Refactoring evolutionary logic to strategy-based action selection with Elo-based
 
 ## Implementation Details
 - **Architecture**: Modular Python library with abstraction layers for LLMs and Games.
-- **Evolutionary Interface**: Strategies use `select_action(state, legal_actions, engine)` signature, allowing for game simulation and complex heuristics (e.g., minimax).
+- **Evolutionary Interface**: Strategies use `select_action(observation, legal_actions, engine, decision, memory)` signature, allowing for stateful, privacy-aware action selection.
 - **Evaluation**: Elo rating system with anchors (Random strategy) and Hall of Fame (HoF) to prevent cyclical evolution and maintain quality.
 - **Key Technologies**: Python, Pydantic, Ruff, LiteLLM (multi-provider), Typer CLI.
 
@@ -17,6 +17,7 @@ Refactoring evolutionary logic to strategy-based action selection with Elo-based
 - [x] Refactored evolutionary engine to support Elo evaluation and Hall of Fame.
 - [x] Implemented `GameProxy` to provide strategies with safe game simulation.
 - [x] Implemented Anytime Decision pattern and execution time limits (sys.settrace).
+- [x] Implemented Observation/Visibility layer and Match Memory for imperfect information.
 - [ ] Implement persistent database for evolutionary history and strategy archiving.
 - [ ] Add support for multi-agent games and league-based evaluation.
 
