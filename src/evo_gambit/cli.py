@@ -1,5 +1,8 @@
 import asyncio
 import typer
+from dotenv import load_dotenv
+
+load_dotenv()
 from rich.console import Console
 from rich.table import Table
 from rich.progress import Progress, SpinnerColumn, TextColumn
@@ -10,7 +13,7 @@ from evo_gambit.llm.provider import LiteLLM
 
 app = typer.Typer(help="Evo-Gambit: Evolving game strategies using LLMs")
 # Force UTF-8 for Windows compatibility and rich formatting
-console = Console(force_terminal=True, encoding="utf-8")
+console = Console(force_terminal=True)
 
 GAMES = {
     "rps": RPSGame,
@@ -89,13 +92,14 @@ def run(
         )
         operators = LLMGeneticOperators(llm=llm, game_context=game.get_rules())
 
-        # 3. Initial Population
-        population = [
-            StrategyCandidate(
-                "def select_action(observation, legal_actions, engine, decision, memory): import random; move = random.choice(legal_actions); return move"
-            )
-            for _ in range(pop_size)
-        ]
+        # 3. Initial Population (LLM-based with dynamic concepts)
+        console.print("[yellow]Analyzing game and brainstorming concepts...[/yellow]")
+        concepts = await operators.generate_concepts(n=pop_size)
+        
+        console.print(f"[yellow]Generating {pop_size} initial strategies...[/yellow]")
+        init_tasks = [operators.initialize(archetype=c) for c in concepts]
+        init_codes = await asyncio.gather(*init_tasks)
+        population = [StrategyCandidate(code) for code in init_codes]
 
         # 4. Setup Engine
         engine = EvolutionEngine(

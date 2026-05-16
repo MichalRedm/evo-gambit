@@ -1,50 +1,92 @@
-import re
+import random
+import litellm
+import instructor
+from typing import List
+from pydantic import BaseModel, Field
+
+
+class StrategyOutput(BaseModel):
+    """Structured output for a strategy generation."""
+
+    archetype_name: str = Field(description="Short name for the strategy archetype.")
+    explanation: str = Field(description="Brief explanation of the strategy's logic.")
+    code: str = Field(
+        description="The raw Python code for the select_action function. No markdown blocks."
+    )
+
+
+class ConceptList(BaseModel):
+    """A list of strategic concepts for a game."""
+
+    concepts: List[str] = Field(
+        description="A list of unique strategic archetypes as plain strings. DO NOT return objects."
+    )
 
 
 class LLMGeneticOperators:
     """
-    Implements genetic operators using an LLM as the engine.
+    Implements genetic operators using Instructor for structured, model-agnostic workflows.
     """
 
     def __init__(self, llm, game_context: str = ""):
-        self.llm = llm
+        self.llm = llm  # This is the LiteLLM provider instance
         self.game_context = game_context
+        # Initialize Instructor client with LiteLLM provider
+        # Note: instructor's LiteLLM provider requires the model to be passed in each call
+        self.client = instructor.from_provider(
+            "litellm/any", # Model name here is ignored by from_litellm
+            async_client=True
+        )
 
-    @property
-    def _strategy_interface_prompt(self) -> str:
-        """Standardized instructions for the select_action signature and behavior."""
-        return """
-        Output ONLY the raw python code for a new function named `select_action(observation, legal_actions, engine, decision, memory)`.
-        The function must take:
-        - `observation`: A dictionary of visible game state. (Hidden info like opponent cards is MASKED).
-        - `legal_actions`: A list of valid actions.
-        - `engine`: The game engine instance for simulation.
-          Available methods:
-          - `engine.get_legal_actions(state_dict)`
-          - `engine.apply_action(state_dict, move)` -> returns NEW state_dict
-          - `engine.is_terminal(state_dict)` -> bool
-          - `engine.get_reward(state_dict, player_id)` -> float
-          **IMPORTANT**: To simulate, you must provide a FULL state dictionary. If the `observation` is missing fields, you must "patch" or "guess" them first!
-        - `decision`: Object to store your best move (`decision.update(move)`).
-          **ANYTIME PATTERN**: The `decision` object is PRE-INITIALIZED with a random legal move. Update it as soon as you find a better move.
-        - `memory`: A dictionary that persists across all turns of a SINGLE match. Use it to track opponent patterns or count cards!
-
-        Example Pattern:
-        ```python
-        def select_action(observation, legal_actions, engine, decision, memory):
-            import random
-            if 'count' not in memory: memory['count'] = 0
-            # ... update memory, patch observation for simulation, call decision.update() ...
-            return random.choice(legal_actions)
-        ```
-        """
-
-    async def crossover(self, ind1, ind2) -> str:
+    async def generate_concepts(self, n: int) -> List[str]:
+        """Generates N unique strategic archetypes for the game."""
         prompt = f"""
-        You are an expert AI programmer. You are evolving a game strategy.
+        Analyze the following game rules and brainstorm {n} distinct, high-level strategic archetypes.
+        Each archetype should have a clear goal (e.g., 'Defensive counter-play', 'Greedy resource capture').
+        
+        Game Rules:
+        {self.game_context}
+        """
+        result = await self.client.create(
+            model=self.llm.model_name,
+            messages=[
+                {"role": "system", "content": "You are a game theory expert."},
+                {"role": "user", "content": prompt},
+            ],
+            response_model=ConceptList,
+            max_retries=3,
+        )
+        return result.concepts[:n]
+
+    async def initialize(self, archetype: str = "Balanced play") -> str:
+        """Generates a new strategy from scratch based on a specific archetype."""
+        prompt = f"""
+        Create a high-performance strategy for the following game.
+        
+        Strategy Archetype: {archetype}
+        
+        Game Context:
         {self.game_context}
         
-        Your task is to perform a "crossover" by combining logic from two existing strategies into a new, superior strategy.
+        {self._strategy_interface_prompt}
+        """
+        result = await self.client.create(
+            model=self.llm.model_name,
+            messages=[
+                {"role": "system", "content": "You are an expert game strategy developer."},
+                {"role": "user", "content": prompt},
+            ],
+            response_model=StrategyOutput,
+            max_retries=3,
+        )
+        # Log the archetype generated
+        print(f"  [Archetype: {result.archetype_name}] {result.explanation}")
+        return result.code
+
+    async def crossover(self, ind1, ind2) -> str:
+        """Combines two strategies into a new one."""
+        prompt = f"""
+        Perform a 'crossover' by combining logic from two existing strategies into a new, superior strategy.
         
         Strategy 1:
         {ind1.source_code}
@@ -54,29 +96,54 @@ class LLMGeneticOperators:
 
         {self._strategy_interface_prompt}
         """
-        response = await self.llm.generate(prompt)
-        return self._clean_code(response.content)
+        result = await self.client.create(
+            model=self.llm.model_name,
+            messages=[
+                {"role": "system", "content": "You are an expert game strategy developer."},
+                {"role": "user", "content": prompt},
+            ],
+            response_model=StrategyOutput,
+            max_retries=3,
+        )
+        return result.code
 
     async def mutate(self, ind) -> str:
+        """Mutates an existing strategy."""
         prompt = f"""
-        You are an expert AI programmer. You are evolving a game strategy.
-        {self.game_context}
+        Perform a 'mutation' by slightly modifying or improving the following logic.
         
-        Perform a "mutation" by slightly modifying or improving the following logic.
         Original Strategy:
         {ind.source_code}
 
         {self._strategy_interface_prompt}
         """
-        response = await self.llm.generate(prompt)
-        return self._clean_code(response.content)
+        result = await self.client.create(
+            model=self.llm.model_name,
+            messages=[
+                {"role": "system", "content": "You are an expert game strategy developer."},
+                {"role": "user", "content": prompt},
+            ],
+            response_model=StrategyOutput,
+            max_retries=3,
+        )
+        return result.code
 
-    def _clean_code(self, code: str) -> str:
-        clean_code = code.strip()
-        if "```python" in clean_code:
-            match = re.search(r"```python(.*?)```", clean_code, re.DOTALL)
-            if match:
-                clean_code = match.group(1).strip()
-        elif "```" in clean_code:
-            clean_code = clean_code.replace("```", "").strip()
-        return clean_code
+    @property
+    def _strategy_interface_prompt(self) -> str:
+        """Standardized instructions for the select_action signature and behavior."""
+        return """
+        Your goal is to implement the `select_action(observation, legal_actions, engine, decision, memory)` function.
+        
+        Function Signature Rules:
+        - `observation`: Visible game state dictionary.
+        - `legal_actions`: List of valid moves.
+        - `engine`: Game engine for simulation (apply_action, is_terminal, etc.).
+        - `decision`: Anytime decision object. Use `decision.update(move)`.
+        - `memory`: Persistent dictionary for the match duration.
+
+        Implementation Requirements:
+        - The `decision` object is PRE-INITIALIZED with a random move.
+        - Call `decision.update(move)` as soon as you find an improvement.
+        - Do NOT return early if you use loops; let the execution time limit handle it.
+        - You must provide ONLY the code for the function.
+        """
