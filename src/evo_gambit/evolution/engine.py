@@ -56,22 +56,32 @@ class StrategyCandidate:
 
     @staticmethod
     def load_json(path: str) -> "StrategyCandidate":
-        """Load a strategy from a JSON file."""
+        """Load a strategy from a JSON file with robust optional field handling."""
         import json
 
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
 
+        if "code" not in data:
+            raise KeyError(
+                f"Strategy JSON at {path} is missing the required 'code' field."
+            )
+
         cand = StrategyCandidate(
             code=data["code"],
-            archetype=data.get("archetype", "Unknown"),
-            explanation=data.get("explanation", ""),
+            archetype=data.get("archetype", "Manual Strategy"),
+            explanation=data.get("explanation", "No explanation provided."),
             generation=data.get("generation", 0),
         )
-        if "fitness" in data:
-            cand.fitness.values = (data["fitness"].get("elo", 1200.0),)
-            cand.fitness.valid = data["fitness"].get("valid", False)
-            cand.fitness.timestamp = data["fitness"].get("timestamp", 0.0)
+
+        # Handle fitness optionally
+        fitness_data = data.get("fitness", {})
+        # Default to 1200.0 (anchor baseline) if missing
+        elo = fitness_data.get("elo", 1200.0)
+        cand.fitness.values = (elo,)
+        cand.fitness.valid = fitness_data.get("valid", False)
+        cand.fitness.timestamp = fitness_data.get("timestamp", 0.0)
+
         return cand
 
     def __str__(self) -> str:
