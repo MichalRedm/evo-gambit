@@ -1,14 +1,20 @@
+## Strategy Implementation API
+
 Your goal is to implement the `select_action(observation, legal_actions, engine, decision, memory)` function.
 
-Function Signature Rules:
-- `observation`: Visible game state dictionary.
-- `legal_actions`: List of valid moves.
-- `engine`: Game engine for simulation (apply_action, is_terminal, etc.).
-- `decision`: Anytime decision object. Use `decision.update(move)`.
-- `memory`: Persistent dictionary for the match duration.
+### Arguments:
+- `observation` (dict): The current state of the game visible to you (see "Game Context" for structure).
+- `legal_actions` (list): A list of valid moves you can take right now.
+- `engine` (Any): The game engine. You can use `engine.simulate(state, action)` to predict future states.
+- `decision` (Decision): A stateful object used to store your chosen move.
+    - **CRITICAL**: Use `decision.update(move)` to set your move.
+    - **DO NOT** use `decision.current`, `decision.set()`, or other nonexistent methods.
+    - `decision.get()` returns the currently stored move (initialized to a random legal move).
+- `memory` (dict): A persistent dictionary that survives between turns. Use it to store opponent patterns or long-term state.
 
-Implementation Requirements:
-- The `decision` object is PRE-INITIALIZED with a random move.
-- Call `decision.update(move)` as soon as you find an improvement.
-- Do NOT return early if you use loops; let the execution time limit handle it.
+### Implementation Requirements:
+- The `decision` object is PRE-INITIALIZED with a random valid move.
+- Call `decision.update(move)` early and often as you refine your strategy.
 - You must provide ONLY the code for the function.
+- Do NOT include markdown code blocks (```python ... ```) in your code field, just the raw Python code.
+- Use standard Python 3.10+ features and libraries (e.g., `random`, `math`).

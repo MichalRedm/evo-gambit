@@ -51,14 +51,10 @@ class LLMGeneticOperators:
         template = self.jinja_env.get_template("concepts.j2")
         prompt = template.render(n=n, game_context=self.game_context)
 
-        result = await self.client.create(
-            model=self.llm.model_name,
-            messages=[
-                {"role": "system", "content": "You are a game theory expert."},
-                {"role": "user", "content": prompt},
-            ],
+        result = await self.llm.generate_structured(
+            prompt=prompt,
             response_model=ConceptList,
-            max_retries=3,
+            system_prompt="You are a game theory expert.",
         )
         return result.concepts[:n]
 
@@ -67,64 +63,46 @@ class LLMGeneticOperators:
         template = self.jinja_env.get_template("initialize.j2")
         prompt = template.render(archetype=archetype, game_context=self.game_context)
 
-        result = await self.client.create(
-            model=self.llm.model_name,
-            messages=[
-                {
-                    "role": "system",
-                    "content": "You are an expert game strategy developer.",
-                },
-                {"role": "user", "content": prompt},
-            ],
+        result = await self.llm.generate_structured(
+            prompt=prompt,
             response_model=StrategyOutput,
+            system_prompt="You are an expert game strategy developer.",
             max_retries=3,
         )
         # Log the archetype generated
         logger.info(
             f"Initialized strategy: [Archetype: {result.archetype_name}] {result.explanation}"
         )
-        return result.code
+        return result
 
     async def crossover(self, ind1: Any, ind2: Any) -> str:
         """Combines two strategies into a new one."""
         template = self.jinja_env.get_template("crossover.j2")
-        prompt = template.render(code1=ind1.source_code, code2=ind2.source_code)
+        prompt = template.render(code1=ind1.code, code2=ind2.code)
 
-        result = await self.client.create(
-            model=self.llm.model_name,
-            messages=[
-                {
-                    "role": "system",
-                    "content": "You are an expert game strategy developer.",
-                },
-                {"role": "user", "content": prompt},
-            ],
+        result = await self.llm.generate_structured(
+            prompt=prompt,
             response_model=StrategyOutput,
+            system_prompt="You are an expert game strategy developer.",
             max_retries=3,
         )
         logger.info(
             f"Crossover complete: [Archetype: {result.archetype_name}] {result.explanation}"
         )
-        return result.code
+        return result
 
     async def mutate(self, ind: Any) -> str:
         """Mutates an existing strategy."""
         template = self.jinja_env.get_template("mutate.j2")
-        prompt = template.render(code=ind.source_code)
+        prompt = template.render(code=ind.code)
 
-        result = await self.client.create(
-            model=self.llm.model_name,
-            messages=[
-                {
-                    "role": "system",
-                    "content": "You are an expert game strategy developer.",
-                },
-                {"role": "user", "content": prompt},
-            ],
+        result = await self.llm.generate_structured(
+            prompt=prompt,
             response_model=StrategyOutput,
+            system_prompt="You are an expert game strategy developer.",
             max_retries=3,
         )
         logger.info(
             f"Mutation complete: [Archetype: {result.archetype_name}] {result.explanation}"
         )
-        return result.code
+        return result

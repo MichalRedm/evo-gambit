@@ -1,7 +1,7 @@
 import asyncio
 import random
 import copy
-from typing import List, Tuple, Optional, Any
+from typing import List, Tuple, Optional, Any, Dict
 from loguru import logger
 
 
@@ -9,13 +9,49 @@ class Fitness:
     def __init__(self, values: Tuple[float, ...] = (0.0,)):
         self.values: Tuple[float, ...] = values
         self.valid: bool = False
+        import time
+        self.timestamp: float = time.time()
 
 
 class StrategyCandidate:
-    def __init__(self, code: str):
+    def __init__(
+        self,
+        code: str,
+        archetype: str = "Unknown",
+        explanation: str = "",
+        generation: int = 0,
+    ):
         self.code: str = code
-        self.fitness: Fitness = Fitness()
         self.source_code: str = code
+        self.fitness: Fitness = Fitness()
+        self.archetype: str = archetype
+        self.explanation: str = explanation
+        self.generation: int = generation
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert strategy to a serializable dictionary."""
+        return {
+            "code": self.code,
+            "archetype": self.archetype,
+            "explanation": self.explanation,
+            "generation": self.generation,
+            "fitness": {
+                "elo": self.fitness.values[0],
+                "valid": self.fitness.valid,
+                "timestamp": self.fitness.timestamp,
+            },
+        }
+
+    def save_json(self, path: str):
+        """Save strategy as a JSON file."""
+        import json
+        import os
+
+        # Ensure directory exists
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(self.to_dict(), f, indent=4, ensure_ascii=False)
+        logger.info(f"Strategy saved to {path}")
 
     def __str__(self) -> str:
         return self.code
@@ -125,7 +161,7 @@ class EvolutionEngine:
                 progress.add_task(description=desc, total=None)
             else:
                 logger.info(desc)
-            population = await self.evolve_generation(population)
+            population = await self.evolve_generation(population, gen_idx=g + 1)
         return population if population is not None else []
 
     def _tournament_selection(
@@ -137,7 +173,16 @@ class EvolutionEngine:
         for _ in range(len(population)):
             participants = random.sample(population, min(k, len(population)))
             winner = max(participants, key=lambda ind: ind.fitness.values[0])
-            selected.append(StrategyCandidate(winner.code))
+            # Create a clone that preserves metadata
+            clone = StrategyCandidate(
+                winner.code,
+                archetype=winner.archetype,
+                explanation=winner.explanation,
+                generation=winner.generation,
+            )
+            clone.fitness.values = winner.fitness.values
+            clone.fitness.valid = winner.fitness.valid
+            selected.append(clone)
         return selected
 
     def evaluate_individual(self, individual: StrategyCandidate):
@@ -145,7 +190,7 @@ class EvolutionEngine:
         self.evaluator.evaluate_individual(individual, self.population, self.hof)
 
     async def evolve_generation(
-        self, initial_population: List[StrategyCandidate] = None
+        self, initial_population: List[StrategyCandidate] = None, gen_idx: int = 0
     ):
         if initial_population is not None:
             self.population = initial_population
@@ -174,8 +219,12 @@ class EvolutionEngine:
                         a: StrategyCandidate, b: StrategyCandidate
                     ) -> StrategyCandidate:
                         try:
+                            res = await self.operators.crossover(a, b)
                             return StrategyCandidate(
-                                await self.operators.crossover(a, b)
+                                res.code,
+                                archetype=res.archetype_name,
+                                explanation=res.explanation,
+                                generation=gen_idx,
                             )
                         except Exception as e:
                             logger.error(f"Crossover failed: {e}")
@@ -186,7 +235,13 @@ class EvolutionEngine:
 
                     async def mut(a: StrategyCandidate) -> StrategyCandidate:
                         try:
-                            return StrategyCandidate(await self.operators.mutate(a))
+                            res = await self.operators.mutate(a)
+                            return StrategyCandidate(
+                                res.code,
+                                archetype=res.archetype_name,
+                                explanation=res.explanation,
+                                generation=gen_idx,
+                            )
                         except Exception as e:
                             logger.error(f"Mutation failed: {e}")
                             return copy.deepcopy(a)
@@ -196,7 +251,13 @@ class EvolutionEngine:
 
                 async def mut(a: StrategyCandidate) -> StrategyCandidate:
                     try:
-                        return StrategyCandidate(await self.operators.mutate(a))
+                        res = await self.operators.mutate(a)
+                        return StrategyCandidate(
+                            res.code,
+                            archetype=res.archetype_name,
+                            explanation=res.explanation,
+                            generation=gen_idx,
+                        )
                     except Exception as e:
                         logger.error(f"Mutation failed: {e}")
                         return copy.deepcopy(a)

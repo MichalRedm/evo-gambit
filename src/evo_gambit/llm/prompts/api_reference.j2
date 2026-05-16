@@ -1,0 +1,19 @@
+## Strategy Implementation API
+
+Your task is to implement or modify a Python function with the following signature:
+`def select_action(observation: dict, legal_actions: list, engine: Any, decision: Decision, memory: dict) -> None`
+
+### Arguments:
+- `observation` (dict): The current state of the game visible to you.
+- `legal_actions` (list): A list of valid moves you can take right now.
+- `engine` (Any): The game engine. You can use `engine.simulate(state, action)` to predict future states.
+- `decision` (Decision): A stateful object used to store your chosen move.
+    - **CRITICAL**: Use `decision.update(move)` to set your move.
+    - **DO NOT** use `decision.current`, `decision.set()`, or other nonexistent methods.
+    - `decision.get()` returns the currently stored move (initialized to a random legal move).
+- `memory` (dict): A persistent dictionary that survives between turns. Use it to store opponent patterns or long-term state.
+
+### Implementation Requirements:
+- You MUST call `decision.update(move)` at least once with a valid move from `legal_actions`.
+- The code must be self-contained within the function (you can define inner helper functions).
+- Use standard Python libraries only (e.g., `random`, `math`).

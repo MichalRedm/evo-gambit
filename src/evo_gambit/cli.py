@@ -84,6 +84,15 @@ def run(
     hof_num_all_time: int = typer.Option(
         5, "--hof-all-time", help="Number of all-time best strategies to keep in HoF"
     ),
+    save_dir: str = typer.Option(
+        "evolved_strategies", "--save-dir", help="Directory to save evolved strategies"
+    ),
+    save_best: bool = typer.Option(
+        True, "--save-best/--no-save-best", help="Save the best strategy"
+    ),
+    save_hof: bool = typer.Option(
+        False, "--save-hof/--no-save-hof", help="Save the entire Hall of Fame"
+    ),
 ):
     """Run evolutionary strategy generation."""
     load_dotenv()
@@ -110,6 +119,9 @@ def run(
             anchor_elo,
             hof_max_size,
             hof_num_all_time,
+            save_dir,
+            save_best,
+            save_hof,
         )
     )
 
@@ -125,6 +137,9 @@ async def async_run(
     anchor_elo: float,
     hof_max_size: int,
     hof_num_all_time: int,
+    save_dir: str,
+    save_best: bool,
+    save_hof: bool,
 ):
     try:
         with Progress(
@@ -158,8 +173,13 @@ async def async_run(
                 f"[yellow]Generating {pop_size} initial strategies...[/yellow]"
             )
             init_tasks = [operators.initialize(archetype=c) for c in concepts]
-            init_codes = await asyncio.gather(*init_tasks)
-            population = [StrategyCandidate(code) for code in init_codes]
+            init_outputs = await asyncio.gather(*init_tasks)
+            population = [
+                StrategyCandidate(
+                    res.code, archetype=res.archetype_name, explanation=res.explanation
+                )
+                for res in init_outputs
+            ]
 
             # 4. Setup Evaluator & Engine
             evaluator = StrategyEvaluator(
@@ -180,19 +200,40 @@ async def async_run(
             console.print(
                 f"Starting Evolution\nGame: {game_key}\nModel: {model}\nPopulation Size: {pop_size}\nGenerations: {gens}"
             )
-            await engine.evolve_generation(
+            final_population = await engine.evolve(
+                gens=gens,
                 initial_population=population,
             )
 
-            # 6. Results
+            # 6. Saving results
+            import os
+            import time
+
+            timestamp = time.strftime("%Y%m%d_%H%M%S")
+            game_save_dir = os.path.join(save_dir, game_key, timestamp)
+
+            if save_best and final_population:
+                best = final_population[0]
+                save_path = os.path.join(game_save_dir, "best_strategy.json")
+                best.save_json(save_path)
+                console.print(f"[green]Best strategy saved to {save_path}[/green]")
+
+            if save_hof and engine.hof.members:
+                for i, member in enumerate(engine.hof.members):
+                    save_path = os.path.join(game_save_dir, "hof", f"strategy_{i}.json")
+                    member.save_json(save_path)
+                console.print(
+                    f"[green]Hall of Fame ({len(engine.hof.members)} strategies) saved to {os.path.join(game_save_dir, 'hof')}[/green]"
+                )
+
+            # 7. Results
             console.print("\n[bold green]Evolution Complete![/bold green]")
-            # Best strategy is the first member of HoF after sorting
-            engine.hof.members.sort(key=lambda x: x.fitness.values[0], reverse=True)
-            best = engine.hof.members[0]
+            # Best strategy is the first member of the final population
+            best = final_population[0]
             console.print(
                 f"\n[bold]Best Strategy (Elo: {best.fitness.values[0]:.2f}):[/bold]"
             )
-            console.print(best.source_code)
+            console.print(best.code)
     finally:
         # 7. Usage Stats
         # Always show the table so the user sees the monitoring is active
@@ -200,6 +241,7 @@ async def async_run(
         table.add_column("Metric", style="cyan")
         table.add_column("Value", style="magenta")
         table.add_row("Total Requests", str(global_usage_tracker.total_requests))
+        table.add_row("Cached Requests", str(global_usage_tracker.cached_requests))
         table.add_row("Failed Requests", str(global_usage_tracker.failed_requests))
         table.add_row("Prompt Tokens", f"{global_usage_tracker.total_prompt_tokens:,}")
         table.add_row(
