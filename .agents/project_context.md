@@ -1,13 +1,13 @@
 # Project Context - Evo-Gambit
 
 ## Current Goal
-Refactoring evolutionary logic to strategy-based action selection with Elo-based evaluation, Hall of Fame persistence, and engine-aware simulation (GameProxy).
+Optimizing Evo-Gambit framework with modular evaluation strategies, centralized provider management, and improved observability via Loguru and type safety.
 
 ## Implementation Details
 - **Architecture**: Modular Python library with abstraction layers for LLMs and Games.
 - **Evolutionary Interface**: Strategies use `select_action(observation, legal_actions, engine, decision, memory)` signature, allowing for stateful, privacy-aware action selection.
 - **Evaluation**: Elo rating system with anchors (Random strategy) and Hall of Fame (HoF) to prevent cyclical evolution and maintain quality.
-- **Key Technologies**: Python, Pydantic, Ruff, LiteLLM (multi-provider), Typer CLI.
+- **Key Technologies**: Python, Pydantic, Ruff, LiteLLM (multi-provider), Typer CLI, Loguru, Jinja2.
 
 ## Repository Status
 - [x] Initialized repository structure and CI/CD (Ruff/GitHub Actions).
@@ -20,6 +20,11 @@ Refactoring evolutionary logic to strategy-based action selection with Elo-based
 - [x] Implemented Observation/Visibility layer and Match Memory for imperfect information.
 - [x] Stabilized LLM integration using **Instructor** for schema-validated generation.
 - [x] Integrated dynamic concept brainstorming for population initialization.
+- [x] Optimized observability with Loguru and comprehensive type hinting.
+- [x] Refactored EvolutionEngine to use Strategy Pattern for evaluators.
+- [x] Centralized LLM provider instantiation via LLMProviderFactory.
+- [x] Externalized prompt management using Jinja2 templates.
+- [x] Implemented disk-based response caching for LLM requests.
 - [ ] Implement persistent database for evolutionary history and strategy archiving.
 - [ ] Add support for multi-agent games and league-based evaluation.
 
@@ -33,3 +38,7 @@ Refactoring evolutionary logic to strategy-based action selection with Elo-based
 ## Development Environment
 - **Virtual Environment**: Use the project-local `.venv` for all executions and dependency management.
 - **Commands**: Run modules using `.venv\Scripts\python -m <module>` (Windows) or `.venv/bin/python -m <module>` (Unix).
+
+## Observability
+- Use `loguru` for all logging. Avoid `print()` or standard `logging` module.
+- The logger is pre-configured in `src/evo_gambit/__init__.py`.
