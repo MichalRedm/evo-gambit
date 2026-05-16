@@ -1,16 +1,26 @@
 import asyncio
 import typer
+import warnings
+# Suppress the persistent instructor/gemini FutureWarning
+warnings.filterwarnings("ignore", category=FutureWarning, module="instructor")
+warnings.filterwarnings("ignore", category=FutureWarning, module="google.generativeai")
+
 from rich.console import Console
 from rich.table import Table
+from rich import box
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from dotenv import load_dotenv
 
 from evo_gambit.game import RPSGame, CheaterGame, TicTacToeGame
 from evo_gambit.evolution import EvolutionEngine, LLMGeneticOperators, StrategyCandidate
 from evo_gambit.llm.provider import LiteLLM
+from evo_gambit.llm.stats import global_usage_tracker
 
 app = typer.Typer(help="Evo-Gambit: Evolving game strategies using LLMs")
+import sys
 # Force UTF-8 for Windows compatibility and rich formatting
+if sys.platform == "win32":
+    sys.stdout.reconfigure(encoding='utf-8')
 console = Console(force_terminal=True)
 
 GAMES = {
@@ -31,6 +41,20 @@ def list_games():
     table.add_row("cheater", "The 'Cheater' game (Inspiration from trust evolution)")
     table.add_row("tictactoe", "Tic-Tac-Toe 9x9 (5-in-a-row)")
 
+    console.print(table)
+
+
+@app.command()
+def stats():
+    """Display current session LLM usage statistics."""
+    table = Table(title="Current Session LLM Usage", box=box.ROUNDED)
+    table.add_column("Metric", style="cyan")
+    table.add_column("Value", style="magenta")
+    table.add_row("Total Requests", str(global_usage_tracker.total_requests))
+    table.add_row("Failed Requests", str(global_usage_tracker.failed_requests))
+    table.add_row("Prompt Tokens", f"{global_usage_tracker.total_prompt_tokens:,}")
+    table.add_row("Completion Tokens", f"{global_usage_tracker.total_completion_tokens:,}")
+    table.add_row("Total Tokens", f"{global_usage_tracker.total_tokens:,}")
     console.print(table)
 
 
@@ -59,6 +83,13 @@ def run(
 ):
     """Run evolutionary strategy generation."""
     load_dotenv()
+    
+    # Ensure LiteLLM callbacks are registered
+    import litellm
+    from evo_gambit.llm.provider import litellm_success_callback, litellm_failure_callback
+    litellm.success_callback = [litellm_success_callback]
+    litellm.failure_callback = [litellm_failure_callback]
+
     asyncio.run(
         async_run(
             game_key,
@@ -87,61 +118,74 @@ async def async_run(
     hof_max_size: int,
     hof_num_all_time: int,
 ):
-    async with Progress(
-        SpinnerColumn(),
-        TextColumn("[progress.description]{task.description}"),
-        console=console,
-    ) as progress:
-        # 1. Setup Game
-        if game_key not in GAMES:
-            console.print(f"[red]Error: Game '{game_key}' not found.[/red]")
-            return
-        game_cls = GAMES[game_key]
-        game = game_cls()
+    try:
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            console=console,
+        ) as progress:
+            # 1. Setup Game
+            if game_key not in GAMES:
+                console.print(f"[red]Error: Game '{game_key}' not found.[/red]")
+                return
+            game_cls = GAMES[game_key]
+            game = game_cls()
 
-        # 2. Setup LLM & Operators
-        llm = LiteLLM(
-            model_name=model,
-            max_concurrent=concurrency,
-            delay=delay,
-        )
-        operators = LLMGeneticOperators(llm=llm, game_context=game.get_rules())
+            # 2. Setup LLM & Operators
+            llm = LiteLLM(
+                model_name=model,
+                max_concurrency=concurrency,
+                request_delay=delay,
+            )
+            operators = LLMGeneticOperators(llm=llm, game_context=game.get_rules())
 
-        # 3. Initial Population (LLM-based with dynamic concepts)
-        console.print("[yellow]Analyzing game and brainstorming concepts...[/yellow]")
-        concepts = await operators.generate_concepts(n=pop_size)
+            # 3. Initial Population (LLM-based with dynamic concepts)
+            console.print("[yellow]Analyzing game and brainstorming concepts...[/yellow]")
+            concepts = await operators.generate_concepts(n=pop_size)
 
-        console.print(f"[yellow]Generating {pop_size} initial strategies...[/yellow]")
-        init_tasks = [operators.initialize(archetype=c) for c in concepts]
-        init_codes = await asyncio.gather(*init_tasks)
-        population = [StrategyCandidate(code) for code in init_codes]
+            console.print(f"[yellow]Generating {pop_size} initial strategies...[/yellow]")
+            init_tasks = [operators.initialize(archetype=c) for c in concepts]
+            init_codes = await asyncio.gather(*init_tasks)
+            population = [StrategyCandidate(code) for code in init_codes]
 
-        # 4. Setup Engine
-        engine = EvolutionEngine(
-            game=game,
-            operators=operators,
-            pop_size=pop_size,
-            elo_k_factor=elo_k_factor,
-            anchor_elo=anchor_elo,
-            hof_max_size=hof_max_size,
-            hof_num_all_time=hof_num_all_time,
-        )
+            # 4. Setup Engine
+            engine = EvolutionEngine(
+                game=game,
+                operators=operators,
+                population_size=pop_size,
+                elo_k_factor=elo_k_factor,
+                anchor_elo=anchor_elo,
+                hof_max_size=hof_max_size,
+                hof_num_all_time=hof_num_all_time,
+            )
 
-        # 5. Evolve
-        console.print(
-            f"Starting Evolution\nGame: {game_key}\nModel: {model}\nPopulation Size: {pop_size}\nGenerations: {gens}"
-        )
-        await engine.evolve(
-            gens=gens,
-            initial_population=population,
-            progress=progress,
-        )
+            # 5. Evolve
+            console.print(
+                f"Starting Evolution\nGame: {game_key}\nModel: {model}\nPopulation Size: {pop_size}\nGenerations: {gens}"
+            )
+            await engine.evolve_generation(
+                initial_population=population,
+            )
 
-        # 6. Results
-        console.print("\n[bold green]Evolution Complete![/bold green]")
-        best = engine.hof.get_best_all_time(1)[0]
-        console.print(f"\n[bold]Best Strategy (Elo: {best.elo:.2f}):[/bold]")
-        console.print(best.source_code)
+            # 6. Results
+            console.print("\n[bold green]Evolution Complete![/bold green]")
+            # Best strategy is the first member of HoF after sorting
+            engine.hof.members.sort(key=lambda x: x.fitness.values[0], reverse=True)
+            best = engine.hof.members[0]
+            console.print(f"\n[bold]Best Strategy (Elo: {best.fitness.values[0]:.2f}):[/bold]")
+            console.print(best.source_code)
+    finally:
+        # 7. Usage Stats
+        # Always show the table so the user sees the monitoring is active
+        table = Table(title="LLM Usage Statistics", box=box.ROUNDED)
+        table.add_column("Metric", style="cyan")
+        table.add_column("Value", style="magenta")
+        table.add_row("Total Requests", str(global_usage_tracker.total_requests))
+        table.add_row("Failed Requests", str(global_usage_tracker.failed_requests))
+        table.add_row("Prompt Tokens", f"{global_usage_tracker.total_prompt_tokens:,}")
+        table.add_row("Completion Tokens", f"{global_usage_tracker.total_completion_tokens:,}")
+        table.add_row("Total Tokens", f"{global_usage_tracker.total_tokens:,}")
+        console.print(table)
 
 
 if __name__ == "__main__":
