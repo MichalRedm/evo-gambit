@@ -1,10 +1,7 @@
 import asyncio
-import typer
+import sys
 import warnings
-# Suppress the persistent instructor/gemini FutureWarning
-warnings.filterwarnings("ignore", category=FutureWarning, module="instructor")
-warnings.filterwarnings("ignore", category=FutureWarning, module="google.generativeai")
-
+import typer
 from rich.console import Console
 from rich.table import Table
 from rich import box
@@ -16,8 +13,10 @@ from evo_gambit.evolution import EvolutionEngine, LLMGeneticOperators, StrategyC
 from evo_gambit.llm.provider import LiteLLM
 from evo_gambit.llm.stats import global_usage_tracker
 
-app = typer.Typer(help="Evo-Gambit: Evolving game strategies using LLMs")
-import sys
+# Suppress the persistent instructor/gemini FutureWarning
+warnings.filterwarnings("ignore", category=FutureWarning, module="instructor")
+warnings.filterwarnings("ignore", category=FutureWarning, module="google.generativeai")
+
 # Force UTF-8 for Windows compatibility and rich formatting
 if sys.platform == "win32":
     sys.stdout.reconfigure(encoding='utf-8')
@@ -123,7 +122,7 @@ async def async_run(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
             console=console,
-        ) as progress:
+        ):
             # 1. Setup Game
             if game_key not in GAMES:
                 console.print(f"[red]Error: Game '{game_key}' not found.[/red]")
