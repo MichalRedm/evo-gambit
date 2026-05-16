@@ -13,7 +13,7 @@ def litellm_success_callback(kwargs, response_obj, start_time, end_time):
     usage_dict = {}
     if usage:
         usage_dict = usage.model_dump() if hasattr(usage, "model_dump") else usage
-    
+
     global_usage_tracker.update(usage_dict)
     print(f"DEBUG: Usage updated: {usage_dict}")
 

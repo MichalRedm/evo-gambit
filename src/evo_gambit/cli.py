@@ -19,7 +19,7 @@ warnings.filterwarnings("ignore", category=FutureWarning, module="google.generat
 
 # Force UTF-8 for Windows compatibility and rich formatting
 if sys.platform == "win32":
-    sys.stdout.reconfigure(encoding='utf-8')
+    sys.stdout.reconfigure(encoding="utf-8")
 
 app = typer.Typer(help="Evo-Gambit: Evolving game strategies using LLMs")
 console = Console(force_terminal=True)
@@ -54,7 +54,9 @@ def stats():
     table.add_row("Total Requests", str(global_usage_tracker.total_requests))
     table.add_row("Failed Requests", str(global_usage_tracker.failed_requests))
     table.add_row("Prompt Tokens", f"{global_usage_tracker.total_prompt_tokens:,}")
-    table.add_row("Completion Tokens", f"{global_usage_tracker.total_completion_tokens:,}")
+    table.add_row(
+        "Completion Tokens", f"{global_usage_tracker.total_completion_tokens:,}"
+    )
     table.add_row("Total Tokens", f"{global_usage_tracker.total_tokens:,}")
     console.print(table)
 
@@ -84,10 +86,14 @@ def run(
 ):
     """Run evolutionary strategy generation."""
     load_dotenv()
-    
+
     # Ensure LiteLLM callbacks are registered
     import litellm
-    from evo_gambit.llm.provider import litellm_success_callback, litellm_failure_callback
+    from evo_gambit.llm.provider import (
+        litellm_success_callback,
+        litellm_failure_callback,
+    )
+
     litellm.success_callback = [litellm_success_callback]
     litellm.failure_callback = [litellm_failure_callback]
 
@@ -141,10 +147,14 @@ async def async_run(
             operators = LLMGeneticOperators(llm=llm, game_context=game.get_rules())
 
             # 3. Initial Population (LLM-based with dynamic concepts)
-            console.print("[yellow]Analyzing game and brainstorming concepts...[/yellow]")
+            console.print(
+                "[yellow]Analyzing game and brainstorming concepts...[/yellow]"
+            )
             concepts = await operators.generate_concepts(n=pop_size)
 
-            console.print(f"[yellow]Generating {pop_size} initial strategies...[/yellow]")
+            console.print(
+                f"[yellow]Generating {pop_size} initial strategies...[/yellow]"
+            )
             init_tasks = [operators.initialize(archetype=c) for c in concepts]
             init_codes = await asyncio.gather(*init_tasks)
             population = [StrategyCandidate(code) for code in init_codes]
@@ -173,7 +183,9 @@ async def async_run(
             # Best strategy is the first member of HoF after sorting
             engine.hof.members.sort(key=lambda x: x.fitness.values[0], reverse=True)
             best = engine.hof.members[0]
-            console.print(f"\n[bold]Best Strategy (Elo: {best.fitness.values[0]:.2f}):[/bold]")
+            console.print(
+                f"\n[bold]Best Strategy (Elo: {best.fitness.values[0]:.2f}):[/bold]"
+            )
             console.print(best.source_code)
     finally:
         # 7. Usage Stats
@@ -184,7 +196,9 @@ async def async_run(
         table.add_row("Total Requests", str(global_usage_tracker.total_requests))
         table.add_row("Failed Requests", str(global_usage_tracker.failed_requests))
         table.add_row("Prompt Tokens", f"{global_usage_tracker.total_prompt_tokens:,}")
-        table.add_row("Completion Tokens", f"{global_usage_tracker.total_completion_tokens:,}")
+        table.add_row(
+            "Completion Tokens", f"{global_usage_tracker.total_completion_tokens:,}"
+        )
         table.add_row("Total Tokens", f"{global_usage_tracker.total_tokens:,}")
         console.print(table)
 

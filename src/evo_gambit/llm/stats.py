@@ -1,11 +1,13 @@
 from dataclasses import dataclass
 from typing import Dict, Any
 
+
 @dataclass
 class LLMUsageTracker:
     """
     A simple observer class to track LLM usage statistics.
     """
+
     total_requests: int = 0
     total_prompt_tokens: int = 0
     total_completion_tokens: int = 0
@@ -17,7 +19,7 @@ class LLMUsageTracker:
         self.total_requests += 1
         self.total_prompt_tokens += usage_data.get("prompt_tokens", 0)
         self.total_completion_tokens += usage_data.get("completion_tokens", 0)
-        
+
         # LiteLLM sometimes provides cost
         self.total_cost += usage_data.get("total_cost", 0.0)
 
@@ -28,6 +30,7 @@ class LLMUsageTracker:
     @property
     def total_tokens(self) -> int:
         return self.total_prompt_tokens + self.total_completion_tokens
+
 
 # Global singleton for the session
 global_usage_tracker = LLMUsageTracker()

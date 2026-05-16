@@ -162,7 +162,7 @@ class EvolutionEngine:
         """Runs the evolutionary loop for a specified number of generations."""
         population = initial_population
         for g in range(gens):
-            desc = f"Generation {g+1}/{gens}"
+            desc = f"Generation {g + 1}/{gens}"
             if progress:
                 progress.add_task(description=desc, total=None)
             else:
