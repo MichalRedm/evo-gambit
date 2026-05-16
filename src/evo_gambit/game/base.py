@@ -40,6 +40,19 @@ class BaseGame(ABC):
         pass
 
     @abstractmethod
+    def get_observation(self, state: GameState, player_id: int) -> dict:
+        """Return a filtered dictionary of the state visible to a specific player."""
+        pass
+
+    @abstractmethod
+    def get_simulation_state(self, observation: dict) -> GameState:
+        """
+        Reconstruct a full GameState object from an observation dictionary.
+        Used by the engine to allow strategies to simulate moves despite hidden info.
+        """
+        pass
+
+    @abstractmethod
     def get_rules(self) -> str:
         """Return a string describing the rules of the game."""
         pass

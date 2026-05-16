@@ -189,6 +189,27 @@ class CheaterGame(BaseGame):
             return 0.0
         return 1.0 if state.winner == player_id else -1.0
 
+    def get_observation(self, state: CheaterState, player_id: int) -> dict:
+        """Return a filtered dictionary of the state visible to a specific player."""
+        obs = state.model_dump()
+        opp_id = 1 - player_id
+        # Mask opponent's hand
+        obs["hands"][opp_id] = []  # Empty list or a list of placeholder tuples
+
+        # Mask the true card of the last move if we are the one who needs to check it
+        if state.pending_check and state.current_player == player_id:
+            obs["last_true_card"] = None
+
+        # Mask metadata (contains discarded cards)
+        obs["metadata"] = {}
+
+        return obs
+
+    def get_simulation_state(self, observation: dict) -> CheaterState:
+        """Reconstruct a full GameState object from an observation dictionary."""
+        # AI must fill 'hands' and 'last_true_card' if it wants to simulate checks.
+        return CheaterState.model_validate(observation)
+
     def get_rules(self) -> str:
         """Return a string describing the rules of the game."""
         return (

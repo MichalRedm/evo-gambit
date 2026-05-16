@@ -121,6 +121,24 @@ class RPSGame(BaseGame):
             return 0.0
         return 1.0 if state.winner == player_id else -1.0
 
+    def get_observation(self, state: RPSState, player_id: int) -> dict:
+        """Return a filtered dictionary of the state visible to a specific player."""
+        obs = state.model_dump()
+        opp_id = 1 - player_id
+        # Mask opponent's deck: AI must reconstruct this from history if it wants to simulate
+        obs["decks"][opp_id] = {"rock": -1, "paper": -1, "scissors": -1}
+
+        # Hide pending move if it belongs to the opponent (i.e. it is currently our turn to respond)
+        if state.pending_move is not None and state.current_player == player_id:
+            obs["pending_move"] = "HIDDEN"
+
+        return obs
+
+    def get_simulation_state(self, observation: dict) -> RPSState:
+        """Reconstruct a full GameState object from an observation dictionary."""
+        # The AI is responsible for patching the 'HIDDEN' and '-1' values before simulation.
+        return RPSState.model_validate(observation)
+
     def get_rules(self) -> str:
         """Return a string describing the rules of the game."""
         return (

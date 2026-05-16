@@ -72,6 +72,15 @@ class TicTacToeGame(BaseGame):
             return 0.0
         return 1.0 if state.winner == player_id else -1.0
 
+    def get_observation(self, state: TicTacToeState, player_id: int) -> dict:
+        """Return a filtered dictionary of the state visible to a specific player."""
+        # Tic-Tac-Toe has perfect information
+        return state.model_dump()
+
+    def get_simulation_state(self, observation: dict) -> TicTacToeState:
+        """Reconstruct a full GameState object from an observation dictionary."""
+        return TicTacToeState.model_validate(observation)
+
     def get_rules(self) -> str:
         """Return a string describing the rules of the game."""
         return (
