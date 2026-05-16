@@ -18,15 +18,18 @@ When implementing a new game for the `evo-gambit` platform, follow these strict 
 - If `viewer_id` is provided, the output must be filtered to show ONLY what that specific player is allowed to know.
 - If `viewer_id` is `None`, show the full "God view" of the state (useful for debugging/logging).
 
-## 3. Documentation
-- For every new game, you **MUST** create a `{game_name}_rules.md` file in the `src/evo_gambit/game/` directory.
-- This file should contain:
-    - Deck/Component definitions.
-    - Setup instructions.
-    - Step-by-step gameplay rules.
-    - Scoring and winning conditions.
-    - A clear breakdown of what information is hidden vs. public.
-- This documentation is critical as it will be fed into LLMs during the evolutionary strategy generation phase.
+## 3. Rules & State Specification
+To prevent LLM hallucinations, every game **MUST** provide a detailed description of its rules and state structure via the `get_rules()` method.
+
+### get_rules() Content Requirements:
+- **Game Mechanics**: High-level overview of objectives and actions.
+- **Observation Structure**: Explicit dictionary mapping of what the `observation` argument contains.
+    - List every key and its expected type/structure (e.g., `decks: list of 2 dicts`).
+    - Explicitly state which fields are masked/hidden.
+- **Action Structure**: If actions are not simple strings/ints (e.g., dictionaries in `CheaterGame`), document the required keys.
+
+### Documentation Files:
+- For every new game, you should also create a `{game_name}_rules.md` file in `src/evo_gambit/game/` for human reference and long-context feeding.
 
 ## 4. Integration
 - Export new game classes in `src/evo_gambit/game/__init__.py`.

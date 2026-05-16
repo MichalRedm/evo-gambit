@@ -24,7 +24,9 @@ Optimizing Evo-Gambit framework with modular evaluation strategies, centralized 
 - [x] Refactored EvolutionEngine to use Strategy Pattern for evaluators.
 - [x] Centralized LLM provider instantiation via LLMProviderFactory.
 - [x] Externalized prompt management using Jinja2 templates.
-- [x] Implemented disk-based response caching for LLM requests.
+- [x] Implemented unified disk-based response caching for LLM requests (unstructured & structured).
+- [x] Implemented Strategy Persistence system (JSON with metadata).
+- [x] Standardized API documentation and game rule structure to prevent LLM hallucinations.
 - [ ] Implement persistent database for evolutionary history and strategy archiving.
 - [ ] Add support for multi-agent games and league-based evaluation.
 
