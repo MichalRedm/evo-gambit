@@ -82,13 +82,17 @@ class TicTacToeGame(BaseGame):
         return TicTacToeState.model_validate(observation)
 
     def get_rules(self) -> str:
-        """Return a string describing the rules of the game."""
+        """Return a string describing the rules of the game and state structure."""
         return (
             "Tic-Tac-Toe 9x9 (5-in-a-row):\n"
-            "- 9x9 grid.\n"
+            "- 9x9 grid (indexed 0-80).\n"
             "- 5 in a row (horizontal, vertical, or diagonal) to win.\n"
             "- Players alternate turns (X and O).\n"
-            "- Actions are cell indices from 0 to 80.\n"
+            "- Perfect information (you see the full board).\n\n"
+            "Observation Dictionary Structure:\n"
+            "- 'board': list of 81 strings ('X', 'O') or None.\n"
+            "- 'current_player': integer (0 for X, 1 for O)\n"
+            "- 'history': list of cell indices in move order.\n"
         )
 
     def render(self, state: TicTacToeState) -> str:

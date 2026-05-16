@@ -211,12 +211,24 @@ class CheaterGame(BaseGame):
         return CheaterState.model_validate(observation)
 
     def get_rules(self) -> str:
-        """Return a string describing the rules of the game."""
+        """Return a string describing the rules of the game and state structure."""
         return (
-            "Cheater Game (Stochastic & Adversarial):\n"
-            "- Each turn, you can either 'Play Fair' (0) or 'Cheat' (1).\n"
-            "- Cheating gives higher reward but has a chance of being caught.\n"
-            "- If caught, you get a large penalty and the game ends.\n"
+            "Cheater Game (Card-based Bluffing):\n"
+            "- Goal: Empty your hand (8 cards initially, 24 total in deck).\n"
+            "- Cards: (Value 9-14, Suit 0-3). Value 11=J, 12=Q, 13=K, 14=A.\n"
+            "- Play: Declare a card value >= the last declaration. You can lie about your card!\n"
+            "- Action Types:\n"
+            "  * 'draw': Take 3 cards from the pile and reset declaration.\n"
+            "  * 'put': Play a 'true_card' and declare a 'declaration' (value, suit).\n"
+            "  * 'respond': If opponent played, you must choose 'check': True or False.\n"
+            "- Resolution:\n"
+            "  * If you 'check' and they lied, they take 3 cards. If they were honest, YOU take 3 cards.\n\n"
+            "Observation Dictionary Structure:\n"
+            "- 'hands': list of 2 lists of card tuples (value, suit). Opponent hand is masked as [].\n"
+            "- 'pile': list of card tuples currently in the pile.\n"
+            "- 'last_declaration': tuple (value, suit) or None.\n"
+            "- 'pending_check': bool. If True, you MUST use a 'respond' action.\n"
+            "- 'last_true_card': tuple or None. Masked as None if you need to check it.\n"
         )
 
     def render(self, state: CheaterState, viewer_id: Optional[int] = None) -> str:

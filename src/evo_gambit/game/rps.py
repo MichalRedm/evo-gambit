@@ -140,12 +140,21 @@ class RPSGame(BaseGame):
         return RPSState.model_validate(observation)
 
     def get_rules(self) -> str:
-        """Return a string describing the rules of the game."""
+        """Return a string describing the rules of the game and state structure."""
         return (
-            "Rock Paper Scissors:\n"
-            "- Classic game played over multiple rounds.\n"
+            "Rock Paper Scissors (Deck-based):\n"
+            "- Classic game played over multiple rounds (3*n rounds total).\n"
             "- Actions: 'rock', 'paper', 'scissors'.\n"
             "- Rock beats Scissors, Scissors beats Paper, Paper beats Rock.\n"
+            "- Each player starts with a deck of n cards of each type.\n"
+            "- Scores are tracked: +1 for win, -1 for loss, 0 for draw.\n\n"
+            "Observation Dictionary Structure:\n"
+            "- 'decks': list of 2 dicts, e.g., [{'rock': 2, 'paper': 3, 'scissors': 1}, ...]\n"
+            "  (Opponent deck counts are hidden/masked as -1)\n"
+            "- 'scores': list of 2 integers (your score and opponent score)\n"
+            "- 'round_number': current round index\n"
+            "- 'pending_move': 'HIDDEN' or None. If 'HIDDEN', the opponent has already moved.\n"
+            "- 'history': list of all moves made so far: [{'player': 0, 'move': 'rock'}, ...]\n"
         )
 
     def render(self, state: RPSState, viewer_id: Optional[int] = None) -> str:
