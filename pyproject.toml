@@ -18,7 +18,9 @@ dependencies = [
     "mistralai<2.0.0",
     "litellm",
     "typer[all]",
-    "rich"
+    "rich",
+    "loguru",
+    "jinja2"
 ]
 
 [project.scripts]
