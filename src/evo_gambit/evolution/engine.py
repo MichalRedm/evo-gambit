@@ -10,6 +10,7 @@ class Fitness:
         self.values: Tuple[float, ...] = values
         self.valid: bool = False
         import time
+
         self.timestamp: float = time.time()
 
 

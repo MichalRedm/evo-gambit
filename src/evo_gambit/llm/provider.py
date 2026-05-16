@@ -189,7 +189,9 @@ class LiteLLM(BaseLLM):
                 logger.debug(f"Structured Cache hit: {cache_path}")
 
                 # Update global stats for cache hit
-                global_usage_tracker.update(cached_data.get("_usage", {}), is_cache=True)
+                global_usage_tracker.update(
+                    cached_data.get("_usage", {}), is_cache=True
+                )
 
                 return response_model.model_validate(cached_data["data"])
             except Exception as e:
