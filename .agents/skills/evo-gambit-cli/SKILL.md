@@ -9,11 +9,15 @@ This skill provides instructions for interacting with the `evo-gambit` CLI.
 
 ## Commands
 
-### 1. List Available Games
-Use this command to discover which games are currently implemented and ready for evolution.
-
 ```bash
 evo-gambit list-games
+```
+
+### 2. View Usage Statistics
+Display real-time statistics for LLM requests, token consumption, and cache efficiency.
+
+```bash
+evo-gambit stats
 ```
 
 ### 2. Run Evolution Experiment
@@ -33,16 +37,29 @@ evo-gambit run [OPTIONS]
 - `--elo-k` (FLOAT): Elo K-factor (default: 32.0).
 - `--anchor-elo` (FLOAT): Initial Elo of the baseline Random strategy (default: 1200.0).
 - `--hof-size` (INTEGER): Max Hall of Fame size (default: 20).
-- `--m-pop` (INTEGER): Number of matches against current population per round (default: 4).
-- `--m-hof` (INTEGER): Number of matches against Hall of Fame per round (default: 4).
-- `--m-anchor` (INTEGER): Number of matches against Anchor (Random) per round (default: 2).
-- `--time-limit` (FLOAT): Execution time limit per move in seconds (default: 0.1).
+- `--save-dir` (TEXT): Directory to save evolved strategies (default: `evolved_strategies`).
+- `--save-best` / `--no-save-best`: Save the best strategy as JSON (default: True).
+- `--save-hof` / `--no-save-hof`: Save all strategies from the Hall of Fame (default: False).
 
 #### Example:
 To run a small test on Rock-Paper-Scissors using a specific model:
 ```bash
-evo-gambit run --game rps --pop-size 4 --gens 2 --model ollama/phi3
+evo-gambit run --game rps --pop-size 4 --gens 2 --model groq/openai/gpt-oss-120b
 ```
+
+### 3. Conduct Strategy Match
+Load two saved strategy JSON files and play them against each other for a set number of rounds.
+
+```bash
+evo-gambit match --s1 path/to/strat1.json --s2 path/to/strat2.json --game rps --rounds 10
+```
+
+#### Options:
+- `--s1` (TEXT): Path to strategy 1 JSON [required].
+- `--s2` (TEXT): Path to strategy 2 JSON [required].
+- `--game`, `-g` (TEXT): Game to play (default: `tictactoe`).
+- `--rounds`, `-r` (INTEGER): Number of rounds (default: 10).
+- `--verbose`, `-v`: Show detailed score for each round.
 
 ## Troubleshooting
 
