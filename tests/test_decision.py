@@ -1,4 +1,3 @@
-import pytest
 from evo_gambit.evolution.decision import Decision
 
 
