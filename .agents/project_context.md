@@ -27,6 +27,7 @@ Optimizing Evo-Gambit framework with modular evaluation strategies, centralized 
 - [x] Implemented unified disk-based response caching for LLM requests (unstructured & structured).
 - [x] Implemented Strategy Persistence system (JSON with metadata).
 - [x] Standardized API documentation and game rule structure to prevent LLM hallucinations.
+- [x] Implemented `match` CLI command for head-to-head strategy evaluation.
 - [ ] Implement persistent database for evolutionary history and strategy archiving.
 - [ ] Add support for multi-agent games and league-based evaluation.
 

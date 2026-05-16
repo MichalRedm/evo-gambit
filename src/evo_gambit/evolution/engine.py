@@ -54,6 +54,26 @@ class StrategyCandidate:
             json.dump(self.to_dict(), f, indent=4, ensure_ascii=False)
         logger.info(f"Strategy saved to {path}")
 
+    @staticmethod
+    def load_json(path: str) -> "StrategyCandidate":
+        """Load a strategy from a JSON file."""
+        import json
+
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        cand = StrategyCandidate(
+            code=data["code"],
+            archetype=data.get("archetype", "Unknown"),
+            explanation=data.get("explanation", ""),
+            generation=data.get("generation", 0),
+        )
+        if "fitness" in data:
+            cand.fitness.values = (data["fitness"].get("elo", 1200.0),)
+            cand.fitness.valid = data["fitness"].get("valid", False)
+            cand.fitness.timestamp = data["fitness"].get("timestamp", 0.0)
+        return cand
+
     def __str__(self) -> str:
         return self.code
 

@@ -251,5 +251,79 @@ async def async_run(
         console.print(table)
 
 
+@app.command()
+def match(
+    s1: str = typer.Option(..., "--s1", help="Path to strategy 1 JSON"),
+    s2: str = typer.Option(..., "--s2", help="Path to strategy 2 JSON"),
+    game_key: str = typer.Option("tictactoe", "--game", "-g", help="Game to play"),
+    rounds: int = typer.Option(10, "--rounds", "-r", help="Number of rounds"),
+    verbose: bool = typer.Option(
+        False, "--verbose", "-v", help="Show full match output"
+    ),
+):
+    """Run a match between two saved strategies."""
+    if game_key not in GAMES:
+        console.print(f"[red]Error: Game '{game_key}' not found.[/red]")
+        return
+
+    try:
+        strat1 = StrategyCandidate.load_json(s1)
+        strat2 = StrategyCandidate.load_json(s2)
+    except Exception as e:
+        console.print(f"[red]Error loading strategies: {e}[/red]")
+        return
+
+    game_cls = GAMES[game_key]
+    game = game_cls()
+    evaluator = StrategyEvaluator(game=game)
+
+    s1_wins = 0
+    s2_wins = 0
+    draws = 0
+
+    console.print(
+        f"\n[bold blue]Starting Match:[/bold blue]\n"
+        f"S1: [cyan]{strat1.archetype}[/cyan] ({s1})\n"
+        f"S2: [cyan]{strat2.archetype}[/cyan] ({s2})\n"
+        f"Game: {game_key} | Rounds: {rounds}\n"
+    )
+
+    with Progress(
+        SpinnerColumn(),
+        TextColumn("[progress.description]{task.description}"),
+        console=console,
+    ) as progress:
+        progress.add_task(description="Playing matches...", total=rounds)
+        for i in range(rounds):
+            # Alternating players for fairness if rounds > 1
+            if i % 2 == 0:
+                score = evaluator.play_match(strat1, strat2)
+            else:
+                score_rev = evaluator.play_match(strat2, strat1)
+                score = 1.0 - score_rev
+
+            if score == 1.0:
+                s1_wins += 1
+            elif score == 0.0:
+                s2_wins += 1
+            else:
+                draws += 1
+
+            if verbose:
+                console.print(f"Round {i + 1}: Score={score}")
+
+    table = Table(title="Match Results")
+    table.add_column("Strategy", style="cyan")
+    table.add_column("Wins", style="green")
+    table.add_column("Win %", style="yellow")
+
+    total = s1_wins + s2_wins + draws
+    table.add_row(strat1.archetype, str(s1_wins), f"{(s1_wins / total * 100):.1f}%")
+    table.add_row(strat2.archetype, str(s2_wins), f"{(s2_wins / total * 100):.1f}%")
+    table.add_row("Draws", str(draws), f"{(draws / total * 100):.1f}%")
+
+    console.print(table)
+
+
 if __name__ == "__main__":
     app()
