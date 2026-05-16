@@ -11,3 +11,9 @@
 
 ## GitHub Actions
 - All PRs and pushes to `main` must pass the `ci.yml` workflow.
+- **MANDATORY**: After pushing, use `gh run watch --exit-status` to monitor the remote CI. If it fails, use `gh run view --log` to debug.
+
+## Dependencies and Environment
+- Ensure `pytest-asyncio` is installed for async tests.
+- When updating `pyproject.toml`, ensure `pip install .` passes.
+- Maintain `mistralai < 2.0.0` to avoid `instructor` SDK conflicts.

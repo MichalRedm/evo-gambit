@@ -18,6 +18,8 @@ Refactoring evolutionary logic to strategy-based action selection with Elo-based
 - [x] Implemented `GameProxy` to provide strategies with safe game simulation.
 - [x] Implemented Anytime Decision pattern and execution time limits (sys.settrace).
 - [x] Implemented Observation/Visibility layer and Match Memory for imperfect information.
+- [x] Stabilized LLM integration using **Instructor** for schema-validated generation.
+- [x] Integrated dynamic concept brainstorming for population initialization.
 - [ ] Implement persistent database for evolutionary history and strategy archiving.
 - [ ] Add support for multi-agent games and league-based evaluation.
 

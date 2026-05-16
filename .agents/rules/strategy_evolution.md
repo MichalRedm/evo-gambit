@@ -44,7 +44,13 @@ def select_action(state, legal_actions, engine, decision):
 - **Anchors**: New strategies are tested against a "Random" anchor (fixed at Elo 1200) to ensure absolute progress.
 - **Hall of Fame**: Top-performing strategies are archived and used as opponents in future generations to prevent "cycling" (strategies only learning to beat their current neighbors).
 
-## 4. Code Hygiene
+## 4. LLM Operators
+- Use **Instructor** with **LiteLLM** for all evolutionary operations.
+- All operators must return validated Pydantic models (e.g., `StrategyOutput`, `ConceptList`).
+- Explicitly pass `model` names to LiteLLM to ensure correct routing across providers.
+- Population initialization uses dynamic game analysis and concept brainstorming.
+
+## 5. Code Hygiene
 - The LLM should minimize external dependencies.
 - `import random` and `import math` are provided in the `exec` environment.
 - Avoid defining large helper functions unless necessary; prefer concise, readable logic.
