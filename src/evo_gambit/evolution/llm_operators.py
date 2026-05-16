@@ -128,4 +128,3 @@ class LLMGeneticOperators:
             f"Mutation complete: [Archetype: {result.archetype_name}] {result.explanation}"
         )
         return result.code
-

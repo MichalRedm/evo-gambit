@@ -1,12 +1,8 @@
 import asyncio
 import random
-import math
 import copy
-import sys
-import time
-from typing import List, Tuple, Optional, Callable, Any, Dict
+from typing import List, Tuple, Optional, Any
 from loguru import logger
-from .decision import Decision
 
 
 class Fitness:
@@ -95,9 +91,6 @@ class HallOfFame:
         return random.sample(self.members, min(k, len(self.members)))
 
 
-
-
-
 class EvolutionEngine:
     def __init__(
         self,
@@ -177,9 +170,13 @@ class EvolutionEngine:
                 p2 = offspring_seeds[i + 1]
                 if random.random() < 0.6:
 
-                    async def cross(a: StrategyCandidate, b: StrategyCandidate) -> StrategyCandidate:
+                    async def cross(
+                        a: StrategyCandidate, b: StrategyCandidate
+                    ) -> StrategyCandidate:
                         try:
-                            return StrategyCandidate(await self.operators.crossover(a, b))
+                            return StrategyCandidate(
+                                await self.operators.crossover(a, b)
+                            )
                         except Exception as e:
                             logger.error(f"Crossover failed: {e}")
                             return copy.deepcopy(a)

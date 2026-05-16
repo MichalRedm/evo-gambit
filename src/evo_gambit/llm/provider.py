@@ -55,7 +55,7 @@ class LiteLLM(BaseLLM):
         super().__init__(model_name)
         self.semaphore = asyncio.Semaphore(max_concurrency)
         self.request_delay = request_delay
-        
+
         # Ensure cache directory exists
         if not os.path.exists(CACHE_DIR):
             os.makedirs(CACHE_DIR, exist_ok=True)
@@ -63,9 +63,7 @@ class LiteLLM(BaseLLM):
     def _get_cache_path(self, prompt: str, **kwargs: Any) -> str:
         """Generates a unique cache path for a given prompt and parameters."""
         data = {"prompt": prompt, "model": self.model_name, **kwargs}
-        cache_key = hashlib.md5(
-            json.dumps(data, sort_keys=True).encode()
-        ).hexdigest()
+        cache_key = hashlib.md5(json.dumps(data, sort_keys=True).encode()).hexdigest()
         return os.path.join(CACHE_DIR, f"{cache_key}.json")
 
     async def generate(self, prompt: str, **kwargs: Any) -> LLMResponse:
@@ -73,7 +71,7 @@ class LiteLLM(BaseLLM):
         Generate a completion using LiteLLM's acompletion with disk-based caching.
         """
         cache_path = self._get_cache_path(prompt, **kwargs)
-        
+
         # Try loading from cache
         if os.path.exists(cache_path):
             try:
@@ -111,15 +109,17 @@ class LiteLLM(BaseLLM):
                             "finish_reason": response.choices[0].finish_reason,
                         },
                     )
-                    
+
                     # Save to cache
                     try:
                         with open(cache_path, "w", encoding="utf-8") as f:
-                            json.dump(result.model_dump(), f, ensure_ascii=False, indent=2)
+                            json.dump(
+                                result.model_dump(), f, ensure_ascii=False, indent=2
+                            )
                         logger.debug(f"Saved response to cache: {cache_path}")
                     except Exception as e:
                         logger.warning(f"Failed to save cache to {cache_path}: {e}")
-                        
+
                     return result
                 except Exception as e:
                     error_msg = str(e).lower()

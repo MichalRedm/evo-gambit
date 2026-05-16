@@ -2,10 +2,11 @@ import random
 import math
 import sys
 import time
-from typing import Any, List, Dict, Optional, Tuple, Callable
+from typing import Any, List, Dict, Tuple, Callable
 from loguru import logger
 from .decision import Decision
 from .engine import StrategyCandidate, EloEvaluator, RandomCandidate, HallOfFame
+
 
 class GameProxy:
     """
@@ -133,7 +134,7 @@ class StrategyEvaluator:
                             self.time_limit,
                         )
                     best_move = decision.get()
-                except (TimeoutError, Exception) as e:
+                except (TimeoutError, Exception):
                     # Use whatever was set in decision (initialized to random move)
                     best_move = decision.get()
 

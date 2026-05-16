@@ -1,6 +1,7 @@
-from typing import Any, Dict, Optional
+from typing import Any
 from loguru import logger
 from .provider import LiteLLM
+
 
 class LLMProviderFactory:
     """
@@ -14,7 +15,7 @@ class LLMProviderFactory:
         model_name: str,
         max_concurrency: int = 5,
         request_delay: float = 0.0,
-        **kwargs: Any
+        **kwargs: Any,
     ) -> Any:
         """
         Create an LLM provider instance.
@@ -27,13 +28,13 @@ class LLMProviderFactory:
             **kwargs: Additional provider-specific configuration.
         """
         logger.info(f"Creating LLM provider: {provider_type} (model: {model_name})")
-        
+
         if provider_type.lower() == "litellm":
             return LiteLLM(
                 model_name=model_name,
                 max_concurrency=max_concurrency,
                 request_delay=request_delay,
-                **kwargs
+                **kwargs,
             )
         else:
             raise ValueError(f"Unsupported LLM provider type: {provider_type}")
