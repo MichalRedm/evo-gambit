@@ -23,19 +23,23 @@ class LLMGeneticOperators:
         Strategy 2:
         {ind2.source_code}
 
-        Output ONLY the raw python code for a new function named `select_action(state, legal_actions, engine)`.
+        Output ONLY the raw python code for a new function named `select_action(state, legal_actions, engine, decision)`.
         The function must take:
-        - `state`: A dictionary representing the current game state. (Contains at least `current_player`, `turn`, and `history`).
+        - `state`: A dictionary representing the current game state. (Contains `current_player`, `turn`, etc.).
         - `legal_actions`: A list of valid actions you can choose from.
-        - `engine`: The game engine instance. You can use it to simulate moves!
-          Available methods on `engine`:
-          - `engine.get_legal_actions(state_obj)`
-          - `engine.apply_action(state_obj, action)` -> returns new state_obj
-          - `engine.is_terminal(state_obj)` -> returns bool
-          - `engine.get_reward(state_obj, player_id)` -> returns float
-          Note: `state_obj` can be created from the `state` dict using `engine.get_initial_state().model_validate(state)`.
+        - `engine`: The game engine instance. Use these methods for simulation:
+          * `engine.get_legal_actions(state_dict)` -> list of moves
+          * `engine.apply_action(state_dict, move)` -> returns NEW state_dict
+          * `engine.is_terminal(state_dict)` -> bool
+          * `engine.get_reward(state_dict, player_id)` -> float (1.0 = win, -1.0 = loss)
+        - `decision`: A special object to store your best move.
+          * `decision.update(move)` -> Returns True if move is legal and updated.
+          * `decision.get()` -> Returns current best move.
+
+        **CRITICAL**: This is an Anytime Algorithm. You might be terminated at any moment if you take too long. 
+        Always call `decision.update(move)` as soon as you find a reasonable move, then continue searching for better ones (e.g., using iterative deepening).
         
-        The function must return EXACTLY one element from the `legal_actions` list.
+        The function must return EXACTLY one element from the `legal_actions` list (as a fallback).
         Do not include markdown blocks or explanations.
         """
         response = await self.llm.generate(prompt)
@@ -50,19 +54,20 @@ class LLMGeneticOperators:
         Original Strategy:
         {ind.source_code}
 
-        Output ONLY the raw python code for a new function named `select_action(state, legal_actions, engine)`.
+        Output ONLY the raw python code for a new function named `select_action(state, legal_actions, engine, decision)`.
         The function must take:
-        - `state`: A dictionary representing the current game state. (Contains at least `current_player`, `turn`, and `history`).
+        - `state`: A dictionary representing the current game state. (Contains `current_player`, `turn`, etc.).
         - `legal_actions`: A list of valid actions you can choose from.
-        - `engine`: The game engine instance. Use it to simulate moves!
-          Available methods on `engine`:
-          - `engine.get_legal_actions(state_obj)`
-          - `engine.apply_action(state_obj, action)` -> returns new state_obj
-          - `engine.is_terminal(state_obj)` -> returns bool
-          - `engine.get_reward(state_obj, player_id)` -> returns float
-          Note: `state_obj` can be created from the `state` dict using `engine.get_initial_state().model_validate(state)`.
+        - `engine`: The game engine instance for simulation.
+        - `decision`: A special object to store your best move.
+          Methods:
+          - `decision.update(move)` -> Returns True if move is legal and updated, False otherwise.
+          - `decision.get()` -> Returns the current best move.
+
+        **CRITICAL**: This is an Anytime Algorithm. You might be terminated at any moment if you take too long. 
+        Always call `decision.update(move)` as soon as you find a reasonable move, then continue searching for better ones (e.g., using iterative deepening).
         
-        The function must return EXACTLY one element from the `legal_actions` list.
+        The function must return EXACTLY one element from the `legal_actions` list (as a fallback).
         Do not include markdown blocks or explanations.
         """
         response = await self.llm.generate(prompt)

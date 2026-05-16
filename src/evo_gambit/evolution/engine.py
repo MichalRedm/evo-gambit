@@ -2,7 +2,10 @@ import asyncio
 import random
 import math
 import copy
+import sys
+import time
 from typing import List
+from .decision import Decision
 
 
 class Fitness:
@@ -136,10 +139,12 @@ class EvolutionEngine:
         num_matches_pop: int = 4,
         num_matches_hof: int = 4,
         num_matches_anchor: int = 2,
+        time_limit: float = 0.1,
     ):
         self.game = game
         self.operators = operators
         self.population_size = population_size
+        self.time_limit = time_limit
 
         # Evaluation parameters
         self.num_matches_pop = num_matches_pop
@@ -165,12 +170,32 @@ class EvolutionEngine:
             selected.append(StrategyCandidate(winner.code))
         return selected
 
+    def execute_with_timeout(self, func, args, timeout_seconds):
+        """
+        Executes a function with a wall-clock time limit using sys.settrace.
+        Note: This is a best-effort termination that raises TimeoutError from within the trace.
+        """
+        start_time = time.time()
+
+        def trace_lines(frame, event, arg):
+            if event == "line":
+                if time.time() - start_time > timeout_seconds:
+                    raise TimeoutError("Execution timed out")
+            return trace_lines
+
+        original_trace = sys.gettrace()
+        try:
+            sys.settrace(trace_lines)
+            return func(*args)
+        finally:
+            sys.settrace(original_trace)
+
     def play_match(
         self,
         p0: StrategyCandidate,
         p1: StrategyCandidate,
     ) -> float:
-        """Plays a single match between two strategies and returns the score for p0 (1.0 for win, 0.5 for draw, 0.0 for loss)."""
+        """Plays a single match between two strategies and returns the score for p0."""
         env0 = {"math": math, "random": random}
         env1 = {"math": math, "random": random}
         game_proxy = GameProxy(self.game)
@@ -179,13 +204,13 @@ class EvolutionEngine:
             exec(p0.code, env0)
             select0 = env0.get("select_action") or env0.get("score_cell")
         except Exception:
-            return 0.0  # p0 fails to compile/init
+            return 0.0
 
         try:
             exec(p1.code, env1)
             select1 = env1.get("select_action") or env1.get("score_cell")
         except Exception:
-            return 1.0  # p1 fails, p0 wins
+            return 1.0
 
         try:
             state = self.game.get_initial_state()
@@ -198,25 +223,26 @@ class EvolutionEngine:
                 current_player_idx = state.turn % 2
                 current_select = select0 if current_player_idx == 0 else select1
 
+                decision = Decision(moves)
                 try:
-                    result = current_select(state_dict, moves, game_proxy)
-                    if result in moves:
-                        best_move = result
-                    else:
-                        # Fallback to scoring logic
-                        scored_moves = [
-                            (current_select(state_dict, m, game_proxy), m)
-                            for m in moves
-                        ]
-                        random.shuffle(scored_moves)
-                        best_move = max(scored_moves, key=lambda x: x[0])[1]
-                except Exception:
+                    # Pass state, moves, engine, AND decision object
+                    self.execute_with_timeout(
+                        current_select,
+                        (state_dict, moves, game_proxy, decision),
+                        self.time_limit,
+                    )
+                    best_move = decision.get()
+                except (TimeoutError, Exception):
+                    # Use whatever was set in decision (initialized to random move)
+                    best_move = decision.get()
+
+                # Safety fallback
+                if best_move not in moves:
                     best_move = random.choice(moves)
 
                 state = self.game.apply_action(state, best_move)
 
             reward = self.game.get_reward(state, 0)
-            # Map reward to score: 1.0 -> 1.0, 0.0 -> 0.5, -1.0 -> 0.0
             if reward > 0:
                 return 1.0
             elif reward < 0:

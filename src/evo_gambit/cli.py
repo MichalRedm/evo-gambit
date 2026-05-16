@@ -63,6 +63,9 @@ def run(
     matches_anchor: int = typer.Option(
         2, "--m-anchor", help="Number of matches against Anchor per round"
     ),
+    time_limit: float = typer.Option(
+        0.1, "--time-limit", help="Execution time limit per move in seconds"
+    ),
 ):
     """Run an evolutionary experiment."""
     if game_key not in GAMES:
@@ -88,7 +91,7 @@ def run(
         # 3. Initial Population
         population = [
             StrategyCandidate(
-                "def select_action(state, legal_actions, engine): import random; return random.choice(legal_actions)"
+                "def select_action(state, legal_actions, engine, decision): import random; move = random.choice(legal_actions); decision.update(move)"
             )
             for _ in range(pop_size)
         ]
@@ -105,6 +108,7 @@ def run(
             num_matches_pop=matches_pop,
             num_matches_hof=matches_hof,
             num_matches_anchor=matches_anchor,
+            time_limit=time_limit,
         )
         with Progress(
             SpinnerColumn(),
