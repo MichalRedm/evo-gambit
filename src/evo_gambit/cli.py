@@ -10,7 +10,8 @@ from dotenv import load_dotenv
 
 from evo_gambit.game import RPSGame, CheaterGame, TicTacToeGame
 from evo_gambit.evolution import EvolutionEngine, LLMGeneticOperators, StrategyCandidate
-from evo_gambit.llm.provider import LiteLLM
+from evo_gambit.evolution.evaluator import StrategyEvaluator
+from evo_gambit.llm.factory import LLMProviderFactory
 from evo_gambit.llm.stats import global_usage_tracker
 
 # Suppress the persistent instructor/gemini FutureWarning
@@ -139,7 +140,8 @@ async def async_run(
             game = game_cls()
 
             # 2. Setup LLM & Operators
-            llm = LiteLLM(
+            llm = LLMProviderFactory.create(
+                provider_type="litellm",
                 model_name=model,
                 max_concurrency=concurrency,
                 request_delay=delay,
@@ -159,13 +161,17 @@ async def async_run(
             init_codes = await asyncio.gather(*init_tasks)
             population = [StrategyCandidate(code) for code in init_codes]
 
-            # 4. Setup Engine
+            # 4. Setup Evaluator & Engine
+            evaluator = StrategyEvaluator(
+                game=game,
+                elo_k_factor=elo_k_factor,
+                anchor_elo=anchor_elo,
+            )
             engine = EvolutionEngine(
                 game=game,
                 operators=operators,
+                evaluator=evaluator,
                 population_size=pop_size,
-                elo_k_factor=elo_k_factor,
-                anchor_elo=anchor_elo,
                 hof_max_size=hof_max_size,
                 hof_num_all_time=hof_num_all_time,
             )
