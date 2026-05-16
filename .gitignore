@@ -177,3 +177,6 @@ __marimo__/
 # Ignore agent session logs and archives
 .agents/archive/
 .agents/memory.md
+
+# Scratch and temporary research files
+scratch/
