@@ -5,29 +5,36 @@ Evolved strategies are the core product of the `evo-gambit` framework. To ensure
 ## 1. Function Signature
 Every evolved strategy MUST implement the following function:
 ```python
-def select_action(state: dict, legal_actions: list, engine: GameProxy):
+def select_action(state: dict, legal_actions: list, engine: GameProxy, decision: Decision):
 ```
-- **`state`**: A plain dictionary containing the current game state. Access variables like `state['board']` or `state['turn']`.
+- **`state`**: A plain dictionary containing the current game state (e.g., `state['current_player']`).
 - **`legal_actions`**: A list of valid moves available in the current turn.
-- **`engine`**: A proxy object providing simulation capabilities (see below).
+- **`engine`**: A proxy object providing simulation capabilities.
+  Available methods:
+  - `engine.get_legal_actions(state)` -> list of moves
+  - `engine.apply_action(state, action)` -> NEW state dictionary
+  - `engine.is_terminal(state)` -> bool
+  - `engine.get_reward(state, player_id)` -> float
+- **`decision`**: A special object for storing the current best move.
 
-## 2. Using the Engine (Simulation)
-Strategies are encouraged to use the `engine` to simulate future states. The `engine` (a `GameProxy`) automatically handles dictionary-to-object conversions.
+## 2. Anytime Algorithm & Decision Object
+Strategies are executed with a hard time limit. To ensure a valid move is returned even on timeout, strategies must use the `decision` object:
+- **`decision.update(move)`**: Sets the current best move. Returns `True` if move is legal.
+- **Iterative Refinement**: Strategies should call `update()` as soon as a reasonable move is found, then continue searching for better ones.
 
-Available methods on `engine`:
-- `engine.get_legal_actions(state)` -> returns list of actions
-- `engine.apply_action(state, action)` -> returns a NEW state dictionary
-- `engine.is_terminal(state)` -> returns bool
-- `engine.get_reward(state, player_id)` -> returns float (1.0 for win, -1.0 for loss, 0.0 for draw/ongoing)
-
-### Best Practice: One-Step Lookahead
+### Best Practice: Iterative Deepening
 ```python
-def select_action(state, legal_actions, engine):
+def select_action(state, legal_actions, engine, decision):
+    import random
+    # 1. Immediately set a fallback
+    decision.update(random.choice(legal_actions))
+    
+    # 2. Perform deeper analysis
     for action in legal_actions:
         next_state = engine.apply_action(state, action)
         if engine.is_terminal(next_state) and engine.get_reward(next_state, state['current_player']) > 0:
-            return action
-    return random.choice(legal_actions)
+            decision.update(action)
+            return # Found winning move
 ```
 
 ## 3. Evaluation & Elo

@@ -68,6 +68,10 @@ evo-gambit run --game <game_key> --model <model_identifier> --pop-size <size> --
 - `--gens`, `-n`: The number of generations to run. Default: `5`.
 - `--concurrency`, `-c`: Maximum number of concurrent LLM requests. Use lower values if you hit rate limits. Default: `5`.
 - `--delay`, `-d`: Delay between requests in seconds. Useful for staying under TPM/RPM limits. Default: `0.0`.
+- `--time-limit`: Execution time limit per move in seconds. Enables "Anytime" strategy termination. Default: `0.1`.
+- `--elo-k`: Elo K-factor for rating updates. Default: `32.0`.
+- `--anchor-elo`: Initial Elo of the baseline Random strategy. Default: `1200.0`.
+- `--hof-size`: Maximum size of the Hall of Fame. Default: `20`.
 
 **Example:**
 ```bash

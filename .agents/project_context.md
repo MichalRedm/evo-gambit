@@ -16,11 +16,13 @@ Refactoring evolutionary logic to strategy-based action selection with Elo-based
 - [x] Developed `evo-gambit` CLI for experimental control.
 - [x] Refactored evolutionary engine to support Elo evaluation and Hall of Fame.
 - [x] Implemented `GameProxy` to provide strategies with safe game simulation.
+- [x] Implemented Anytime Decision pattern and execution time limits (sys.settrace).
 - [ ] Implement persistent database for evolutionary history and strategy archiving.
 - [ ] Add support for multi-agent games and league-based evaluation.
 
 ## Critical Requirements
 - Extensibility: Adding a new LLM or a new Game should follow the standards defined in `.agents/rules/`.
 - Simulation Safety: Evolved strategies should interact with the game through `GameProxy` to ensure consistent state handling.
+- Anytime Strategy Robustness: Strategies must call `decision.update()` early to guarantee a move is stored before potential timeout.
 - Deterministic Evaluation: Use fixed "anchor" strategies and Elo ratings to provide a stable fitness landscape.
 - API Resilience: Automatic retry and backoff for LLM provider rate limits.

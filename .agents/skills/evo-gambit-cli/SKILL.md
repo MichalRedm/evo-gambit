@@ -36,6 +36,7 @@ evo-gambit run [OPTIONS]
 - `--m-pop` (INTEGER): Number of matches against current population per round (default: 4).
 - `--m-hof` (INTEGER): Number of matches against Hall of Fame per round (default: 4).
 - `--m-anchor` (INTEGER): Number of matches against Anchor (Random) per round (default: 2).
+- `--time-limit` (FLOAT): Execution time limit per move in seconds (default: 0.1).
 
 #### Example:
 To run a small test on Rock-Paper-Scissors using a specific model:
