@@ -3,6 +3,32 @@ import litellm
 import random
 import re
 from .base import BaseLLM, LLMResponse
+from .stats import global_usage_tracker
+
+
+def litellm_success_callback(kwargs, response_obj, start_time, end_time):
+    """Callback for successful LiteLLM requests."""
+    print(f"DEBUG: Success callback triggered for {kwargs.get('model')}")
+    usage = getattr(response_obj, "usage", {})
+    usage_dict = {}
+    if usage:
+        usage_dict = usage.model_dump() if hasattr(usage, "model_dump") else usage
+    
+    global_usage_tracker.update(usage_dict)
+    print(f"DEBUG: Usage updated: {usage_dict}")
+
+
+def litellm_failure_callback(kwargs, completion_obj, start_time, end_time):
+    """Callback for failed LiteLLM requests."""
+    print(f"DEBUG: Failure callback triggered for {kwargs.get('model')}")
+    global_usage_tracker.mark_failure()
+
+
+# Register global callbacks
+litellm.success_callback = [litellm_success_callback]
+litellm.async_success_callback = [litellm_success_callback]
+litellm.failure_callback = [litellm_failure_callback]
+litellm.async_failure_callback = [litellm_failure_callback]
 
 
 class LiteLLM(BaseLLM):
