@@ -158,6 +158,18 @@ class EvolutionEngine:
         self.population: List[StrategyCandidate] = []
         self._initial_evaluated = False
 
+    async def evolve(self, gens: int, initial_population=None, progress=None):
+        """Runs the evolutionary loop for a specified number of generations."""
+        population = initial_population
+        for g in range(gens):
+            desc = f"Generation {g+1}/{gens}"
+            if progress:
+                progress.add_task(description=desc, total=None)
+            else:
+                print(desc)
+            population = await self.evolve_generation(population)
+        return population
+
     def _tournament_selection(
         self, population: List[StrategyCandidate], k: int = 3
     ) -> List[StrategyCandidate]:

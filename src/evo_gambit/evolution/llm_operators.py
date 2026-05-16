@@ -30,10 +30,12 @@ class LLMGeneticOperators:
         self.llm = llm  # This is the LiteLLM provider instance
         self.game_context = game_context
         # Initialize Instructor client with LiteLLM provider
-        # Note: instructor's LiteLLM provider requires the model to be passed in each call
+        # Using MD_JSON mode for better compatibility across diverse models (e.g. Groq, Gemini)
+        # that might not support Tool Calling 'required' mode perfectly.
         self.client = instructor.from_provider(
-            "litellm/any",  # Model name here is ignored by from_litellm
+            "litellm/any",
             async_client=True,
+            mode=instructor.Mode.MD_JSON,
         )
 
     async def generate_concepts(self, n: int) -> List[str]:
