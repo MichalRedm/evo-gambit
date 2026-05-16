@@ -14,9 +14,11 @@ dependencies = [
     "openai",
     "anthropic",
     "google-generativeai",
+    "instructor[litellm]",
+    "mistralai<2.0.0",
     "litellm",
     "typer[all]",
-    "rich",
+    "rich"
 ]
 
 [project.scripts]
