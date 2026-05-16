@@ -29,7 +29,7 @@ class RandomCandidate(StrategyCandidate):
 
     def __init__(self, elo=1200.0):
         super().__init__(
-            "def select_action(state, legal_actions, engine): import random; return random.choice(legal_actions)"
+            "def select_action(observation, legal_actions, engine, decision, memory): import random; return random.choice(legal_actions)"
         )
         self.fitness.values = (float(elo),)
         self.fitness.valid = True
@@ -105,7 +105,7 @@ class GameProxy:
 
     def _ensure_obj(self, state):
         if isinstance(state, dict):
-            return self.game.get_initial_state().model_validate(state)
+            return self.game.get_simulation_state(state)
         return state
 
     def get_legal_actions(self, state):
@@ -200,6 +200,10 @@ class EvolutionEngine:
         env1 = {"math": math, "random": random}
         game_proxy = GameProxy(self.game)
 
+        # Initialize match memory
+        mem0 = {}
+        mem1 = {}
+
         try:
             exec(p0.code, env0)
             select0 = env0.get("select_action") or env0.get("score_cell")
@@ -219,16 +223,19 @@ class EvolutionEngine:
                 if not moves:
                     break
 
-                state_dict = state.model_dump()
                 current_player_idx = state.turn % 2
+                # Get filtered observation instead of full state
+                obs_dict = self.game.get_observation(state, current_player_idx)
+
                 current_select = select0 if current_player_idx == 0 else select1
+                current_mem = mem0 if current_player_idx == 0 else mem1
 
                 decision = Decision(moves)
                 try:
-                    # Pass state, moves, engine, AND decision object
+                    # Pass observation, moves, engine, decision, AND memory
                     self.execute_with_timeout(
                         current_select,
-                        (state_dict, moves, game_proxy, decision),
+                        (obs_dict, moves, game_proxy, decision, current_mem),
                         self.time_limit,
                     )
                     best_move = decision.get()

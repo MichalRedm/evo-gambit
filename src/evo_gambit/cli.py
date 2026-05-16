@@ -9,7 +9,8 @@ from evo_gambit.evolution import EvolutionEngine, LLMGeneticOperators, StrategyC
 from evo_gambit.llm.provider import LiteLLM
 
 app = typer.Typer(help="Evo-Gambit: Evolving game strategies using LLMs")
-console = Console()
+# Force UTF-8 for Windows compatibility and rich formatting
+console = Console(force_terminal=True, encoding="utf-8")
 
 GAMES = {
     "rps": RPSGame,
@@ -91,7 +92,7 @@ def run(
         # 3. Initial Population
         population = [
             StrategyCandidate(
-                "def select_action(state, legal_actions, engine, decision): import random; move = random.choice(legal_actions); decision.update(move)"
+                "def select_action(observation, legal_actions, engine, decision, memory): import random; move = random.choice(legal_actions); return move"
             )
             for _ in range(pop_size)
         ]
