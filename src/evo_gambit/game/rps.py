@@ -126,7 +126,7 @@ class RPSGame(BaseGame):
         return (
             "Rock Paper Scissors:\n"
             "- Classic game played over multiple rounds.\n"
-            "- Actions: 0 (Rock), 1 (Paper), 2 (Scissors).\n"
+            "- Actions: 'rock', 'paper', 'scissors'.\n"
             "- Rock beats Scissors, Scissors beats Paper, Paper beats Rock.\n"
         )
 

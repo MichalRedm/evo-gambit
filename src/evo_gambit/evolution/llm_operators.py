@@ -25,7 +25,7 @@ class LLMGeneticOperators:
 
         Output ONLY the raw python code for a new function named `select_action(state, legal_actions, engine)`.
         The function must take:
-        - `state`: A dictionary representing the current game state.
+        - `state`: A dictionary representing the current game state. (Contains at least `current_player`, `turn`, and `history`).
         - `legal_actions`: A list of valid actions you can choose from.
         - `engine`: The game engine instance. You can use it to simulate moves!
           Available methods on `engine`:
@@ -52,14 +52,15 @@ class LLMGeneticOperators:
 
         Output ONLY the raw python code for a new function named `select_action(state, legal_actions, engine)`.
         The function must take:
-        - `state`: A dictionary representing the current game state.
+        - `state`: A dictionary representing the current game state. (Contains at least `current_player`, `turn`, and `history`).
         - `legal_actions`: A list of valid actions you can choose from.
-        - `engine`: The game engine instance. You can use it to simulate moves!
+        - `engine`: The game engine instance. Use it to simulate moves!
           Available methods on `engine`:
           - `engine.get_legal_actions(state_obj)`
           - `engine.apply_action(state_obj, action)` -> returns new state_obj
           - `engine.is_terminal(state_obj)` -> returns bool
           - `engine.get_reward(state_obj, player_id)` -> returns float
+          Note: `state_obj` can be created from the `state` dict using `engine.get_initial_state().model_validate(state)`.
         
         The function must return EXACTLY one element from the `legal_actions` list.
         Do not include markdown blocks or explanations.
