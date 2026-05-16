@@ -104,6 +104,12 @@ def run(
         litellm_failure_callback,
     )
 
+    if game_key == "cheater":
+        console.print(
+            "[yellow]Evolution for 'cheater' is currently disabled. Use this game key for benchmarking existing strategies via 'match'.[/yellow]"
+        )
+        return
+
     litellm.success_callback = [litellm_success_callback]
     litellm.failure_callback = [litellm_failure_callback]
 

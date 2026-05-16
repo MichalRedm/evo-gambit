@@ -13,6 +13,9 @@ This skill provides instructions for interacting with the `evo-gambit` CLI.
 evo-gambit list-games
 ```
 
+> [!NOTE]
+> Evolution for the `cheater` game is currently disabled. It is available for benchmarking and head-to-head matches only.
+
 ### 2. View Usage Statistics
 Display real-time statistics for LLM requests, token consumption, and cache efficiency.
 
