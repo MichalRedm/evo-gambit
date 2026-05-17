@@ -204,7 +204,7 @@ class LiteLLM(BaseLLM):
                 await asyncio.sleep(self.request_delay)
 
             try:
-                result = await self.client.create(
+                result, completion = await self.client.create_with_completion(
                     model=self.model_name,
                     messages=[
                         {"role": "system", "content": system_prompt},
@@ -214,10 +214,19 @@ class LiteLLM(BaseLLM):
                     **kwargs,
                 )
 
-                # Save to cache
+                # Extract usage dict from completion
+                usage = getattr(completion, "usage", {})
+                usage_dict = (
+                    usage.model_dump() if hasattr(usage, "model_dump") else usage
+                )
+
+                # Update global usage tracker
+                global_usage_tracker.update(usage_dict)
+
+                # Save to cache with real usage statistics
                 cache_entry = {
                     "data": result.model_dump(),
-                    "_usage": {},  # Will be empty if we can't get it from 'result'
+                    "_usage": usage_dict,
                 }
 
                 try:
