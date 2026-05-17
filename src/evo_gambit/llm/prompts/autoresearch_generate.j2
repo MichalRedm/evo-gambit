@@ -1,0 +1,53 @@
+Your task is to develop a high-performance game strategy, acting as an autonomous research agent.
+
+You are playing the following game.
+Game Context:
+{{ game_context }}
+
+### Research Memory & Lessons Learned:
+We have been running research iterations to discover the best strategy. Here is our compressed research journal summarizing what we have discovered so far:
+- **Lessons Learned**:
+{% for lesson in journal.lessons_learned %}
+  * {{ lesson }}
+{% else %}
+  * (No lessons learned yet.)
+{% endfor %}
+
+- **Failed Hypotheses (Avoid these approaches)**:
+{% for hypothesis in journal.failed_hypotheses %}
+  * {{ hypothesis }}
+{% else %}
+  * (No failed hypotheses yet.)
+{% endfor %}
+
+- **Successful Concepts (Build on these/keep them in mind)**:
+{% for concept in journal.successful_concepts %}
+  * {{ concept }}
+{% else %}
+  * (No successful concepts yet.)
+{% endfor %}
+
+- **New Ideas/Hypotheses to Explore**:
+{% for idea in journal.next_ideas_to_try %}
+  * {{ idea }}
+{% else %}
+  * (No brainstormed ideas yet.)
+{% endfor %}
+
+### Best Strategy Found So Far:
+Archetype: {{ best_strategy.archetype }}
+Explanation: {{ best_strategy.explanation }}
+Elo Rating: {{ best_strategy.fitness.values[0] | round(1) }}
+Code:
+```python
+{{ best_strategy.code }}
+```
+
+### Goal for this Iteration:
+Generate a new strategy candidate. You should either:
+1. Develop an entirely new concept from the "New Ideas/Hypotheses to Explore" list, attempting a novel angle to beat or exceed the best strategy.
+2. Formulate a precise modification/mutation of the "Best Strategy Found So Far" to address a potential weakness or optimize its logic (ensure you explain what improvement you are trying to make).
+
+Do not repeat failed hypotheses or reuse past failed code patterns. Ensure you are writing clean, optimal, and correct code.
+
+{% include 'base_strategy.j2' %}

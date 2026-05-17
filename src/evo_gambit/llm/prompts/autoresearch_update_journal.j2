@@ -1,0 +1,56 @@
+Your task is to update our research journal based on the results of our latest experiment.
+We are developing a strategy for the following game.
+Game Context:
+{{ game_context }}
+
+### Current Research Journal:
+- **Lessons Learned**:
+{% for lesson in journal.lessons_learned %}
+  * {{ lesson }}
+{% else %}
+  * (No lessons learned yet.)
+{% endfor %}
+
+- **Failed Hypotheses**:
+{% for hypothesis in journal.failed_hypotheses %}
+  * {{ hypothesis }}
+{% else %}
+  * (No failed hypotheses yet.)
+{% endfor %}
+
+- **Successful Concepts**:
+{% for concept in journal.successful_concepts %}
+  * {{ concept }}
+{% else %}
+  * (No successful concepts yet.)
+{% endfor %}
+
+- **New Ideas/Hypotheses to Explore**:
+{% for idea in journal.next_ideas_to_try %}
+  * {{ idea }}
+{% else %}
+  * (No brainstormed ideas yet.)
+{% endfor %}
+
+### Latest Candidate Tested:
+Archetype: {{ candidate.archetype }}
+Explanation: {{ candidate.explanation }}
+Code:
+```python
+{{ candidate.code }}
+```
+
+### Evaluation Result:
+- Candidate Elo Rating: {{ candidate.fitness.values[0] | round(1) }}
+- Best Strategy Elo Rating: {{ best_strategy.fitness.values[0] | round(1) }}
+- Direct Win Rate of Candidate against Best Strategy: {{ win_rate | round(1) }}%
+- Did Candidate beat the Best Strategy? {{ "YES (New Best Strategy!)" if is_new_best else "NO" }}
+
+### Your Task:
+Analyze this latest experiment's result and update the Research Journal:
+1. Review and refine "Lessons Learned" based on whether this idea worked or failed.
+2. If the candidate failed (Elo did not exceed the best strategy), add it to "Failed Hypotheses" explaining what was tried and why it failed.
+3. If the candidate succeeded, add it to "Successful Concepts", noting what worked.
+4. Keep the list of "New Ideas/Hypotheses to Explore" fresh. Remove any ideas that have now been attempted, and brainstorm 2-3 highly specific new directions to try in future iterations based on the latest outcome.
+
+Ensure your journal remains compressed, clear, and structured, so it is highly effective for guiding future strategy generation without taking too much context window.

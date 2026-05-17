@@ -333,5 +333,186 @@ def match(
     console.print(table)
 
 
+@app.command()
+def autoresearch(
+    game_key: str = typer.Option("tictactoe", "--game", "-g", help="Game to play"),
+    model: str = typer.Option(
+        "openai/gpt-oss-120b", "--model", "-m", help="LiteLLM model identifier"
+    ),
+    iters: int = typer.Option(10, "--iters", "-i", help="Number of search iterations"),
+    concurrency: int = typer.Option(
+        5, "--concurrency", "-c", help="Max concurrent LLM requests"
+    ),
+    delay: float = typer.Option(
+        2.0, "--delay", "-d", help="Delay between requests in seconds to avoid rate limits"
+    ),
+    elo_k_factor: float = typer.Option(32.0, "--elo-k", help="Elo K-factor"),
+    anchor_elo: float = typer.Option(
+        1200.0, "--anchor-elo", help="Elo of the baseline Random strategy"
+    ),
+    hof_max_size: int = typer.Option(20, "--hof-size", help="Max Hall of Fame size"),
+    save_dir: str = typer.Option(
+        "evolved_strategies", "--save-dir", help="Directory to save strategies"
+    ),
+    save_best: bool = typer.Option(
+        True, "--save-best/--no-save-best", help="Save the best strategy"
+    ),
+):
+    """Run baseline Autoresearch strategy discovery loop."""
+    load_dotenv()
+
+    # Ensure LiteLLM callbacks are registered
+    import litellm
+    from evo_gambit.llm.provider import (
+        litellm_success_callback,
+        litellm_failure_callback,
+    )
+
+    if game_key == "cheater":
+        console.print(
+            "[yellow]Autoresearch for 'cheater' is currently disabled. Use this game key for benchmarking existing strategies via 'match'.[/yellow]"
+        )
+        return
+
+    litellm.success_callback = [litellm_success_callback]
+    litellm.failure_callback = [litellm_failure_callback]
+
+    asyncio.run(
+        async_autoresearch(
+            game_key,
+            model,
+            iters,
+            concurrency,
+            delay,
+            elo_k_factor,
+            anchor_elo,
+            hof_max_size,
+            save_dir,
+            save_best,
+        )
+    )
+
+
+async def async_autoresearch(
+    game_key: str,
+    model: str,
+    iters: int,
+    concurrency: int,
+    delay: float,
+    elo_k_factor: float,
+    anchor_elo: float,
+    hof_max_size: int,
+    save_dir: str,
+    save_best: bool,
+):
+    try:
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            console=console,
+        ):
+            # 1. Setup Game
+            if game_key not in GAMES:
+                console.print(f"[red]Error: Game '{game_key}' not found.[/red]")
+                return
+            game_cls = GAMES[game_key]
+            game = game_cls()
+
+            # 2. Setup LLM & Operators
+            llm = LLMProviderFactory.create(
+                provider_type="litellm",
+                model_name=model,
+                max_concurrency=concurrency,
+                request_delay=delay,
+            )
+            
+            # Import operators dynamically
+            from evo_gambit.evolution.autoresearch import LLMAutoresearchOperators, AutoresearchEngine
+            
+            operators = LLMAutoresearchOperators(
+                llm=llm, game_context=game.get_rules(), game=game
+            )
+
+            # 3. Setup Evaluator
+            evaluator = StrategyEvaluator(
+                game=game,
+                elo_k_factor=elo_k_factor,
+                anchor_elo=anchor_elo,
+            )
+            
+            # 4. Setup Engine
+            engine = AutoresearchEngine(
+                game=game,
+                operators=operators,
+                evaluator=evaluator,
+                hof_max_size=hof_max_size,
+            )
+
+            # 5. Run Autoresearch
+            console.print(
+                f"Starting Autoresearch Loop\nGame: {game_key}\nModel: {model}\nIterations: {iters}"
+            )
+            
+            best = await engine.search(
+                iters=iters,
+            )
+
+            # 6. Save results
+            import os
+            import time
+
+            timestamp = time.strftime("%Y%m%d_%H%M%S")
+            game_save_dir = os.path.join(save_dir, game_key, f"autoresearch_{timestamp}")
+
+            if save_best and best:
+                save_path = os.path.join(game_save_dir, "best_strategy.json")
+                best.save_json(save_path)
+                console.print(f"[green]Best strategy saved to {save_path}[/green]")
+
+            # 7. Print Results
+            console.print("\n[bold green]Autoresearch Loop Complete![/bold green]")
+            console.print(
+                f"\n[bold]Best Strategy (Elo: {best.fitness.values[0]:.2f}):[/bold]"
+            )
+            console.print(best.code)
+
+            # 8. Print Research Journal
+            console.print("\n[bold cyan]=== Final Research Journal ===[/bold cyan]")
+            
+            table_lessons = Table(title="Lessons Learned", box=box.MINIMAL)
+            table_lessons.add_column("Insight", style="green")
+            for lesson in engine.journal.lessons_learned:
+                table_lessons.add_row(lesson)
+            console.print(table_lessons)
+
+            table_failed = Table(title="Failed Hypotheses", box=box.MINIMAL)
+            table_failed.add_column("Idea", style="red")
+            for failed in engine.journal.failed_hypotheses:
+                table_failed.add_row(failed)
+            console.print(table_failed)
+
+            table_success = Table(title="Successful Concepts", box=box.MINIMAL)
+            table_success.add_column("Concept", style="cyan")
+            for success in engine.journal.successful_concepts:
+                table_success.add_row(success)
+            console.print(table_success)
+
+    finally:
+        # 9. Usage Stats
+        table = Table(title="LLM Usage Statistics", box=box.ROUNDED)
+        table.add_column("Metric", style="cyan")
+        table.add_column("Value", style="magenta")
+        table.add_row("Total Requests", str(global_usage_tracker.total_requests))
+        table.add_row("Cached Requests", str(global_usage_tracker.cached_requests))
+        table.add_row("Failed Requests", str(global_usage_tracker.failed_requests))
+        table.add_row("Prompt Tokens", f"{global_usage_tracker.total_prompt_tokens:,}")
+        table.add_row(
+            "Completion Tokens", f"{global_usage_tracker.total_completion_tokens:,}"
+        )
+        table.add_row("Total Tokens", f"{global_usage_tracker.total_tokens:,}")
+        console.print(table)
+
+
 if __name__ == "__main__":
     app()
+
