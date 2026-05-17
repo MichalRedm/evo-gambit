@@ -20,7 +20,8 @@ dependencies = [
     "typer[all]",
     "rich",
     "loguru",
-    "jinja2"
+    "jinja2",
+    "mypy"
 ]
 
 [project.scripts]
