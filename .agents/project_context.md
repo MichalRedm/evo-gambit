@@ -28,6 +28,7 @@ Optimizing Evo-Gambit framework with modular evaluation strategies, centralized 
 - [x] Implemented Strategy Persistence system (JSON with metadata).
 - [x] Standardized API documentation and game rule structure to prevent LLM hallucinations.
 - [x] Implemented `match` CLI command for head-to-head strategy evaluation.
+- [x] Implemented Strategy Validation and Self-Correction loop with AST whitelists, mypy static type checking, and multi-state dynamic dry-run testing.
 - [ ] Implement persistent database for evolutionary history and strategy archiving.
 - [ ] Add support for multi-agent games and league-based evaluation.
 

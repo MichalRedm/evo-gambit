@@ -54,3 +54,13 @@ def select_action(state, legal_actions, engine, decision):
 - The LLM should minimize external dependencies.
 - `import random` and `import math` are provided in the `exec` environment.
 - Avoid defining large helper functions unless necessary; prefer concise, readable logic.
+
+## 6. Strategy Validation & Security
+All generated strategy code undergoes a rigorous validation process prior to compilation and tournament evaluation:
+1. **Formatting & Correction**: Automatically strips markdown fences and maps invalid LLM API calls (e.g., `decision.set()`, `decision.current = `) to standard `decision.update()`.
+2. **AST & Security Checks**: Rejects unsafe Python instructions:
+   - Prohibits dangerous imports (only `math`, `random`, `typing`, `collections`, and `itertools` are allowed).
+   - Blocks dangerous built-in functions (e.g. `eval`, `exec`, `open`, `compile`).
+3. **Static Type Safety**: Automatically maps game-specific observation models (`CheaterObservation`, `TicTacToeObservation`, `RPSObservation`) to the strategy signature and executes `mypy --strict-equality` to catch logical semantic type errors (such as boolean-string comparison mismatches).
+4. **Multi-State Dynamic Dry-Run**: Compiles the strategy and dry-runs it against 3 distinct simulated game states (initial, mid-game, late-game). Validates that no runtime exceptions are raised and only legal moves are selected (using `ValidationDecision` to intercept and raise errors on illegal move selections).
+5. **LLM Self-Correction**: If any validation phase fails, the exact line-mapped diagnostics (syntax tracebacks, type mismatch details, or logic errors) are fed back to a self-correction retry loop (up to 3 retries) using Jinja2 prompts to automatically repair the strategy code before it is compilation-ready.
