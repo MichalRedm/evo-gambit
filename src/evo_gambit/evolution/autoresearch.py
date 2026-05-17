@@ -144,7 +144,9 @@ class AutoresearchEngine:
         """
         # 1. Initialize research journal with brainstormed ideas
         self.journal = await self.operators.brainstorm_initial_journal()
-        logger.info(f"Initial hypotheses brainstormed: {self.journal.next_ideas_to_try}")
+        logger.info(
+            f"Initial hypotheses brainstormed: {self.journal.next_ideas_to_try}"
+        )
 
         # 2. Generate and validate the initial Seed strategy
         seed_archetype = (
@@ -152,8 +154,10 @@ class AutoresearchEngine:
             if self.journal.next_ideas_to_try
             else "Balanced Baseline"
         )
-        logger.info(f"Generating initial seed strategy for archetype: '{seed_archetype}'...")
-        
+        logger.info(
+            f"Generating initial seed strategy for archetype: '{seed_archetype}'..."
+        )
+
         seed_output = await self.operators.initialize(archetype=seed_archetype)
         self.best_strategy = StrategyCandidate(
             seed_output.code,
@@ -170,12 +174,16 @@ class AutoresearchEngine:
         num_initial_anchor = 4
         for i in range(num_initial_anchor):
             if i % 2 == 0:
-                score = self.evaluator.play_match(self.best_strategy, self.evaluator.anchor)
+                score = self.evaluator.play_match(
+                    self.best_strategy, self.evaluator.anchor
+                )
                 self.evaluator.elo_evaluator.update_ratings(
                     self.best_strategy, self.evaluator.anchor, score, update_b=False
                 )
             else:
-                score_rev = self.evaluator.play_match(self.evaluator.anchor, self.best_strategy)
+                score_rev = self.evaluator.play_match(
+                    self.evaluator.anchor, self.best_strategy
+                )
                 self.evaluator.elo_evaluator.update_ratings(
                     self.best_strategy,
                     self.evaluator.anchor,
@@ -184,7 +192,9 @@ class AutoresearchEngine:
                 )
 
         self.hof.add(self.best_strategy)
-        logger.info(f"Seed strategy rating established at ELO: {self.best_strategy.fitness.values[0]:.2f}")
+        logger.info(
+            f"Seed strategy rating established at ELO: {self.best_strategy.fitness.values[0]:.2f}"
+        )
 
         # Record seed in successful concepts list
         self.journal.successful_concepts.append(
@@ -276,7 +286,9 @@ class AutoresearchEngine:
                         candidate, self.evaluator.anchor, score, update_b=False
                     )
                 else:
-                    score_rev = self.evaluator.play_match(self.evaluator.anchor, candidate)
+                    score_rev = self.evaluator.play_match(
+                        self.evaluator.anchor, candidate
+                    )
                     self.evaluator.elo_evaluator.update_ratings(
                         candidate,
                         self.evaluator.anchor,

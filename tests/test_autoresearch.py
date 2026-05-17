@@ -65,14 +65,16 @@ async def test_autoresearch_engine_search():
 
     # Configure side effects for sequential structured generation calls
     mock_llm.generate_structured.side_effect = [
-        mock_init_journal,       # First call: brainstorm_initial_journal
-        mock_candidate_output,   # Second call inside generate_autoresearch_strategy
-        mock_updated_journal,    # Third call: update_research_journal
+        mock_init_journal,  # First call: brainstorm_initial_journal
+        mock_candidate_output,  # Second call inside generate_autoresearch_strategy
+        mock_updated_journal,  # Third call: update_research_journal
     ]
 
     # 2. Setup Operators
-    operators = LLMAutoresearchOperators(llm=mock_llm, game_context=game.get_rules(), game=game)
-    
+    operators = LLMAutoresearchOperators(
+        llm=mock_llm, game_context=game.get_rules(), game=game
+    )
+
     # Mock operators.initialize to bypass standard concept initialization call
     operators.initialize = AsyncMock(
         return_value=StrategyOutput(
@@ -96,11 +98,11 @@ async def test_autoresearch_engine_search():
     assert best_strategy is not None
     assert isinstance(best_strategy, StrategyCandidate)
     assert best_strategy.fitness.valid is True
-    
+
     # Best strategy should either be the seed or the successfully generated candidate
     assert best_strategy.archetype in ("Seed strategy", "Defensive Rock")
     assert len(engine.hof.members) >= 1
-    
+
     # Verify research memory state has transitioned
     assert len(engine.journal.lessons_learned) > 0
     assert "solid against random anchor" in engine.journal.lessons_learned[0]

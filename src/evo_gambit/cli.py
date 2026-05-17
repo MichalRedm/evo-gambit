@@ -344,7 +344,10 @@ def autoresearch(
         5, "--concurrency", "-c", help="Max concurrent LLM requests"
     ),
     delay: float = typer.Option(
-        2.0, "--delay", "-d", help="Delay between requests in seconds to avoid rate limits"
+        2.0,
+        "--delay",
+        "-d",
+        help="Delay between requests in seconds to avoid rate limits",
     ),
     elo_k_factor: float = typer.Option(32.0, "--elo-k", help="Elo K-factor"),
     anchor_elo: float = typer.Option(
@@ -425,10 +428,13 @@ async def async_autoresearch(
                 max_concurrency=concurrency,
                 request_delay=delay,
             )
-            
+
             # Import operators dynamically
-            from evo_gambit.evolution.autoresearch import LLMAutoresearchOperators, AutoresearchEngine
-            
+            from evo_gambit.evolution.autoresearch import (
+                LLMAutoresearchOperators,
+                AutoresearchEngine,
+            )
+
             operators = LLMAutoresearchOperators(
                 llm=llm, game_context=game.get_rules(), game=game
             )
@@ -439,7 +445,7 @@ async def async_autoresearch(
                 elo_k_factor=elo_k_factor,
                 anchor_elo=anchor_elo,
             )
-            
+
             # 4. Setup Engine
             engine = AutoresearchEngine(
                 game=game,
@@ -452,7 +458,7 @@ async def async_autoresearch(
             console.print(
                 f"Starting Autoresearch Loop\nGame: {game_key}\nModel: {model}\nIterations: {iters}"
             )
-            
+
             best = await engine.search(
                 iters=iters,
             )
@@ -462,7 +468,9 @@ async def async_autoresearch(
             import time
 
             timestamp = time.strftime("%Y%m%d_%H%M%S")
-            game_save_dir = os.path.join(save_dir, game_key, f"autoresearch_{timestamp}")
+            game_save_dir = os.path.join(
+                save_dir, game_key, f"autoresearch_{timestamp}"
+            )
 
             if save_best and best:
                 save_path = os.path.join(game_save_dir, "best_strategy.json")
@@ -478,7 +486,7 @@ async def async_autoresearch(
 
             # 8. Print Research Journal
             console.print("\n[bold cyan]=== Final Research Journal ===[/bold cyan]")
-            
+
             table_lessons = Table(title="Lessons Learned", box=box.MINIMAL)
             table_lessons.add_column("Insight", style="green")
             for lesson in engine.journal.lessons_learned:
@@ -515,4 +523,3 @@ async def async_autoresearch(
 
 if __name__ == "__main__":
     app()
-
