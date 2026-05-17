@@ -1,9 +1,11 @@
 import os
 import instructor
-from typing import List, Any
+from typing import List, Any, Optional
 from pydantic import BaseModel, Field
 from loguru import logger
 from jinja2 import Environment, FileSystemLoader
+
+from evo_gambit.evolution.validator import StrategyValidator
 
 
 class StrategyOutput(BaseModel):
@@ -27,11 +29,14 @@ class ConceptList(BaseModel):
 class LLMGeneticOperators:
     """
     Implements genetic operators using Instructor for structured, model-agnostic workflows.
+    Secures code generation via AST, mypy typechecking, and dry-run validation with automated self-correction retries.
     """
 
-    def __init__(self, llm: Any, game_context: str = ""):
+    def __init__(self, llm: Any, game_context: str = "", game: Any = None):
         self.llm = llm  # This is the LiteLLM provider instance
         self.game_context = game_context
+        self.game = game
+        self.validator = StrategyValidator(game=game)
 
         # Setup Jinja2 environment
         template_dir = os.path.join(os.path.dirname(__file__), "..", "llm", "prompts")
@@ -39,11 +44,96 @@ class LLMGeneticOperators:
 
         # Initialize Instructor client with LiteLLM provider
         # Using MD_JSON mode for better compatibility across diverse models (e.g. Groq, Gemini)
-        # that might not support Tool Calling 'required' mode perfectly.
         self.client = instructor.from_provider(
             "litellm/any",
             async_client=True,
             mode=instructor.Mode.MD_JSON,
+        )
+
+    async def _generate_and_validate_strategy(
+        self,
+        prompt: str,
+        system_prompt: str,
+        archetype: str,
+        initial_explanation: str = "",
+        max_retries: int = 3,
+    ) -> StrategyOutput:
+        """
+        Wraps structured LLM strategy generation inside an automated validation and self-correction loop.
+        Uses StrategyValidator to catch and repair syntax, static type, and runtime logical failures.
+        """
+        errors: List[str] = []
+        current_code: Optional[str] = None
+        current_explanation: str = initial_explanation
+        result: Optional[StrategyOutput] = None
+
+        for attempt in range(max_retries + 1):
+            try:
+                if attempt == 0:
+                    # 1. Initial LLM generation
+                    result = await self.llm.generate_structured(
+                        prompt=prompt,
+                        response_model=StrategyOutput,
+                        system_prompt=system_prompt,
+                        max_retries=3,
+                    )
+                else:
+                    # 2. Correction LLM generation
+                    logger.info(
+                        f"Self-correction loop: Attempt {attempt} of {max_retries} for archetype '{archetype}'"
+                    )
+                    correct_template = self.jinja_env.get_template("correct.j2")
+                    correct_prompt = correct_template.render(
+                        game_context=self.game_context,
+                        archetype=archetype,
+                        explanation=current_explanation,
+                        code=current_code,
+                        errors="\n".join(errors),
+                    )
+                    result = await self.llm.generate_structured(
+                        prompt=correct_prompt,
+                        response_model=StrategyOutput,
+                        system_prompt="You are an expert game strategy developer repairing code.",
+                        max_retries=3,
+                    )
+
+                current_code = result.code
+                current_explanation = result.explanation
+            except Exception as ex:
+                err_summary = f"LLM generation failed on attempt {attempt + 1}: {ex}"
+                logger.warning(err_summary)
+                errors.append(err_summary)
+                if attempt == max_retries:
+                    raise RuntimeError(
+                        "Strategy generation failed. LLM calls failed completely:\n"
+                        + "\n".join(errors)
+                    )
+                continue
+
+            # 3. Validate
+            is_valid, cleaned_code, err_msg = self.validator.validate(current_code)
+            if is_valid:
+                logger.debug(
+                    f"Strategy candidate for archetype '{archetype}' passed all validation checks on attempt {attempt + 1}."
+                )
+                return StrategyOutput(
+                    archetype_name=result.archetype_name or archetype,
+                    explanation=current_explanation,
+                    code=cleaned_code,
+                )
+            else:
+                err_summary = f"Attempt {attempt + 1} validation failed:\n{err_msg}"
+                logger.warning(err_summary)
+                errors.append(err_summary)
+                current_code = cleaned_code  # Save cleaned version for the next attempt's template context
+
+        # 4. If all retries fail
+        logger.error(
+            f"Strategy self-correction failed after {max_retries} retries for archetype '{archetype}'."
+        )
+        raise RuntimeError(
+            f"Strategy self-correction failed after {max_retries} retries.\n"
+            f"Errors encountered:\n" + "\n".join(errors)
         )
 
     async def generate_concepts(self, n: int) -> List[str]:
@@ -58,49 +148,48 @@ class LLMGeneticOperators:
         )
         return result.concepts[:n]
 
-    async def initialize(self, archetype: str = "Balanced play") -> str:
+    async def initialize(self, archetype: str = "Balanced play") -> StrategyOutput:
         """Generates a new strategy from scratch based on a specific archetype."""
         template = self.jinja_env.get_template("initialize.j2")
         prompt = template.render(archetype=archetype, game_context=self.game_context)
 
-        result = await self.llm.generate_structured(
+        result = await self._generate_and_validate_strategy(
             prompt=prompt,
-            response_model=StrategyOutput,
             system_prompt="You are an expert game strategy developer.",
-            max_retries=3,
+            archetype=archetype,
+            initial_explanation="Initializing new strategy archetype.",
         )
-        # Log the archetype generated
         logger.info(
             f"Initialized strategy: [Archetype: {result.archetype_name}] {result.explanation}"
         )
         return result
 
-    async def crossover(self, ind1: Any, ind2: Any) -> str:
+    async def crossover(self, ind1: Any, ind2: Any) -> StrategyOutput:
         """Combines two strategies into a new one."""
         template = self.jinja_env.get_template("crossover.j2")
         prompt = template.render(code1=ind1.code, code2=ind2.code)
 
-        result = await self.llm.generate_structured(
+        result = await self._generate_and_validate_strategy(
             prompt=prompt,
-            response_model=StrategyOutput,
             system_prompt="You are an expert game strategy developer.",
-            max_retries=3,
+            archetype="Hybrid play",
+            initial_explanation="Crossover of strategic concepts.",
         )
         logger.info(
             f"Crossover complete: [Archetype: {result.archetype_name}] {result.explanation}"
         )
         return result
 
-    async def mutate(self, ind: Any) -> str:
+    async def mutate(self, ind: Any) -> StrategyOutput:
         """Mutates an existing strategy."""
         template = self.jinja_env.get_template("mutate.j2")
         prompt = template.render(code=ind.code)
 
-        result = await self.llm.generate_structured(
+        result = await self._generate_and_validate_strategy(
             prompt=prompt,
-            response_model=StrategyOutput,
             system_prompt="You are an expert game strategy developer.",
-            max_retries=3,
+            archetype=ind.archetype or "Mutated play",
+            initial_explanation=ind.explanation or "Mutation of existing concept.",
         )
         logger.info(
             f"Mutation complete: [Archetype: {result.archetype_name}] {result.explanation}"

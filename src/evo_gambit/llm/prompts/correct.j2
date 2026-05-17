@@ -1,0 +1,26 @@
+You are an expert game strategy developer.
+A previously generated Python strategy has failed validation checks (syntax issues, type violations, safety rules, or runtime dry-run failures).
+Your task is to REPAIR and FIX the strategy code so that it compiles successfully, matches type constraints, and correctly selects valid moves under all states.
+
+Game Context:
+{{ game_context }}
+
+{% include 'base_strategy.j2' %}
+
+Original Strategy Archetype: {{ archetype }}
+Original Explanation: {{ explanation }}
+
+The Buggy Python Code:
+```python
+{{ code }}
+```
+
+Validation Errors & Diagnostics:
+{{ errors }}
+
+### Repair Instructions:
+1. Analyze the provided validation errors (e.g. line numbers, tracebacks, type mismatches).
+2. Fix all syntax errors, undefined variables, type mismatches (such as comparing a boolean key to a string or assigning wrong types), and runtime exceptions.
+3. Ensure that your code imports only allowed standard modules (math, random) and does not call forbidden built-in functions (like eval, exec, open).
+4. Verify that you call the stateful `decision.update(move)` at least once to refine your strategy, and that the move you pass is a valid action from `legal_actions`. Do not call nonexistent methods (like `decision.set()`, `decision.current = move`).
+5. Respond with a structured StrategyOutput object. Do NOT wrap your Python code inside markdown blocks (```python ... ```) in the raw code field of the JSON/Pydantic output; just provide the raw Python source lines.

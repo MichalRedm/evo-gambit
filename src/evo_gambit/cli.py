@@ -167,7 +167,9 @@ async def async_run(
                 max_concurrency=concurrency,
                 request_delay=delay,
             )
-            operators = LLMGeneticOperators(llm=llm, game_context=game.get_rules())
+            operators = LLMGeneticOperators(
+                llm=llm, game_context=game.get_rules(), game=game
+            )
 
             # 3. Initial Population (LLM-based with dynamic concepts)
             console.print(
