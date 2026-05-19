@@ -188,11 +188,13 @@ class LLMGeneticOperators:
         )
         return result
 
-    async def crossover(self, ind1: Any, ind2: Any, journal: Optional[ResearchJournal] = None) -> StrategyOutput:
+    async def crossover(
+        self, ind1: Any, ind2: Any, journal: Optional[ResearchJournal] = None
+    ) -> StrategyOutput:
         """Combines two strategies into a new one."""
         template = self.jinja_env.get_template("crossover.j2")
         prompt = template.render(
-            code1=ind1.code, 
+            code1=ind1.code,
             code2=ind2.code,
             archetype1=ind1.archetype,
             explanation1=ind1.explanation,
@@ -201,7 +203,7 @@ class LLMGeneticOperators:
             explanation2=ind2.explanation,
             elo2=ind2.fitness.values[0] if ind2.fitness.valid else 0.0,
             game_context=self.game_context,
-            journal=journal
+            journal=journal,
         )
 
         result = await self._generate_and_validate_strategy(
@@ -215,7 +217,9 @@ class LLMGeneticOperators:
         )
         return result
 
-    async def mutate(self, ind: Any, journal: Optional[ResearchJournal] = None) -> StrategyOutput:
+    async def mutate(
+        self, ind: Any, journal: Optional[ResearchJournal] = None
+    ) -> StrategyOutput:
         """Mutates an existing strategy."""
         template = self.jinja_env.get_template("mutate.j2")
         prompt = template.render(
@@ -224,7 +228,7 @@ class LLMGeneticOperators:
             explanation=ind.explanation,
             elo=ind.fitness.values[0] if ind.fitness.valid else 0.0,
             game_context=self.game_context,
-            journal=journal
+            journal=journal,
         )
 
         result = await self._generate_and_validate_strategy(
@@ -245,15 +249,21 @@ class LLMGeneticOperators:
         worst_candidate: Any,
     ) -> ResearchJournal:
         """Updates the global evolution research journal."""
-        logger.info("Reflecting on generation results to update the evolutionary journal...")
+        logger.info(
+            "Reflecting on generation results to update the evolutionary journal..."
+        )
         template = self.jinja_env.get_template("evolution_update_journal.j2")
         prompt = template.render(
             game_context=self.game_context,
             journal=journal,
             best_candidate=best_candidate,
-            best_elo=best_candidate.fitness.values[0] if best_candidate.fitness.valid else 0.0,
+            best_elo=best_candidate.fitness.values[0]
+            if best_candidate.fitness.valid
+            else 0.0,
             worst_candidate=worst_candidate,
-            worst_elo=worst_candidate.fitness.values[0] if worst_candidate.fitness.valid else 0.0,
+            worst_elo=worst_candidate.fitness.values[0]
+            if worst_candidate.fitness.valid
+            else 0.0,
         )
 
         result: ResearchJournal = await self.llm.generate_structured(

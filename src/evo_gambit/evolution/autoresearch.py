@@ -1,9 +1,12 @@
-from typing import List, Optional, Any
+from typing import Optional, Any
 from loguru import logger
-from pydantic import BaseModel, Field
 
 from evo_gambit.evolution.engine import StrategyCandidate, HallOfFame
-from evo_gambit.evolution.llm_operators import LLMGeneticOperators, StrategyOutput, ResearchJournal
+from evo_gambit.evolution.llm_operators import (
+    LLMGeneticOperators,
+    StrategyOutput,
+    ResearchJournal,
+)
 from evo_gambit.evolution.evaluator import StrategyEvaluator
 
 

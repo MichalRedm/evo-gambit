@@ -253,7 +253,9 @@ class EvolutionEngine:
                         a: StrategyCandidate, b: StrategyCandidate
                     ) -> StrategyCandidate:
                         try:
-                            res = await self.operators.crossover(a, b, journal=self.journal)
+                            res = await self.operators.crossover(
+                                a, b, journal=self.journal
+                            )
                             return StrategyCandidate(
                                 res.code,
                                 archetype=res.archetype_name,
@@ -321,17 +323,21 @@ class EvolutionEngine:
         self.hof.add(self.population[0])
 
         # 7. Update Research Journal based on this generation's offspring
-        if offspring and hasattr(self.operators, 'update_evolution_journal'):
-            offspring_sorted = sorted(offspring, key=lambda x: x.fitness.values[0], reverse=True)
+        if offspring and hasattr(self.operators, "update_evolution_journal"):
+            offspring_sorted = sorted(
+                offspring, key=lambda x: x.fitness.values[0], reverse=True
+            )
             best_offspring = offspring_sorted[0]
             worst_offspring = offspring_sorted[-1]
             try:
                 self.journal = await self.operators.update_evolution_journal(
                     journal=self.journal,
                     best_candidate=best_offspring,
-                    worst_candidate=worst_offspring
+                    worst_candidate=worst_offspring,
                 )
-                logger.info(f"Evolutionary Journal updated. Lessons: {self.journal.lessons_learned}")
+                logger.info(
+                    f"Evolutionary Journal updated. Lessons: {self.journal.lessons_learned}"
+                )
             except Exception as e:
                 logger.error(f"Failed to update evolutionary journal: {e}")
 
