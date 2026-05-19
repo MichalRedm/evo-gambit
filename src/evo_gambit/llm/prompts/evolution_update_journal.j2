@@ -1,0 +1,36 @@
+Your task is to act as an evolutionary biologist and strategy researcher. 
+A generation of game strategies has just been evaluated. 
+
+Game Context:
+{{ game_context }}
+
+### Current Research Journal:
+- Lessons Learned: {{ journal.lessons_learned }}
+- Failed Hypotheses: {{ journal.failed_hypotheses }}
+- Successful Concepts: {{ journal.successful_concepts }}
+- Next Ideas: {{ journal.next_ideas_to_try }}
+
+### Best Offspring of this Generation:
+Archetype: {{ best_candidate.archetype }}
+Explanation: {{ best_candidate.explanation }}
+Elo Rating: {{ best_elo | round(1) }}
+Code Snippet (Start):
+```python
+{{ best_candidate.code[:500] }}...
+```
+
+### Worst Offspring of this Generation:
+Archetype: {{ worst_candidate.archetype }}
+Explanation: {{ worst_candidate.explanation }}
+Elo Rating: {{ worst_elo | round(1) }}
+Code Snippet (Start):
+```python
+{{ worst_candidate.code[:500] }}...
+```
+
+### Instructions:
+Update the research journal based on these outcomes. 
+1. Did the best offspring introduce a successful concept? If so, add it.
+2. Did the worst offspring demonstrate a failed hypothesis or logic trap? If so, document it to avoid repeating it.
+3. Formulate new ideas or directions for future generations to explore.
+Return a structured ResearchJournal.

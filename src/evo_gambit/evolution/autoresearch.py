@@ -3,32 +3,8 @@ from loguru import logger
 from pydantic import BaseModel, Field
 
 from evo_gambit.evolution.engine import StrategyCandidate, HallOfFame
-from evo_gambit.evolution.llm_operators import LLMGeneticOperators, StrategyOutput
+from evo_gambit.evolution.llm_operators import LLMGeneticOperators, StrategyOutput, ResearchJournal
 from evo_gambit.evolution.evaluator import StrategyEvaluator
-
-
-class ResearchJournal(BaseModel):
-    """
-    Pydantic model representing the compressed reflective research memory.
-    Distills insights, hypotheses, outcomes, and future directions.
-    """
-
-    lessons_learned: List[str] = Field(
-        default_factory=list,
-        description="Core insights about what works and what doesn't in this game.",
-    )
-    failed_hypotheses: List[str] = Field(
-        default_factory=list,
-        description="Hypotheses or ideas that were tried and failed, explaining why.",
-    )
-    successful_concepts: List[str] = Field(
-        default_factory=list,
-        description="Concepts or ideas that worked well and improved the strategy.",
-    )
-    next_ideas_to_try: List[str] = Field(
-        default_factory=list,
-        description="Brainstormed ideas or specific variations to explore in future iterations.",
-    )
 
 
 class LLMAutoresearchOperators(LLMGeneticOperators):
