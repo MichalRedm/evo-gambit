@@ -8,6 +8,11 @@ from .decision import Decision
 from .engine import StrategyCandidate, EloEvaluator, RandomCandidate, HallOfFame
 
 
+class StrategyTimeout(BaseException):
+    """Custom exception raised when a strategy's action selection times out."""
+    pass
+
+
 class GameProxy:
     """
     A proxy for the game engine that automatically converts
@@ -74,7 +79,7 @@ class StrategyEvaluator:
         def trace_lines(frame: Any, event: str, arg: Any) -> Callable[..., Any]:
             if event == "line":
                 if time.time() - start_time > timeout_seconds:
-                    raise TimeoutError("Execution timed out")
+                    raise StrategyTimeout("Execution timed out")
             return trace_lines
 
         original_trace = sys.gettrace()
@@ -134,7 +139,7 @@ class StrategyEvaluator:
                             self.time_limit,
                         )
                     best_move = decision.get()
-                except (TimeoutError, Exception):
+                except (StrategyTimeout, TimeoutError, Exception):
                     # Use whatever was set in decision (initialized to random move)
                     best_move = decision.get()
 
