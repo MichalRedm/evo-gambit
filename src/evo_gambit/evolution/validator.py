@@ -19,6 +19,12 @@ class StrategyValidationError(Exception):
     pass
 
 
+class StrategyTimeout(BaseException):
+    """Custom exception raised when a strategy's action selection times out during dry-run."""
+
+    pass
+
+
 class GameProxy:
     """
     A safe, localized proxy for the game engine used during dry-run validation.
@@ -106,6 +112,27 @@ class StrategyValidator:
         elif "tictactoe" in name:
             return "tictactoe"
         return "generic"
+
+    def execute_with_timeout(
+        self, func: Any, args: Tuple[Any, ...], timeout_seconds: float
+    ) -> Any:
+        """Executes a function with a wall-clock time limit using sys.settrace."""
+        import sys
+        import time
+        start_time = time.time()
+
+        def trace_lines(frame: Any, event: str, arg: Any) -> Any:
+            if event == "line":
+                if time.time() - start_time > timeout_seconds:
+                    raise StrategyTimeout("Execution timed out during dry-run")
+            return trace_lines
+
+        original_trace = sys.gettrace()
+        try:
+            sys.settrace(trace_lines)
+            return func(*args)
+        finally:
+            sys.settrace(original_trace)
 
     def clean_code(self, code: str) -> str:
         """
@@ -432,7 +459,16 @@ class GameProxy:
 
             # Execute dry-run call
             try:
-                select_action_fn(obs, moves, game_proxy, decision, memory)
+                self.execute_with_timeout(
+                    select_action_fn,
+                    (obs, moves, game_proxy, decision, memory),
+                    0.5  # Cap dry-run selection at 0.5 seconds
+                )
+            except StrategyTimeout:
+                raise StrategyValidationError(
+                    f"Performance Error on state {idx + 1}: The strategy took too long to select an action (>0.5s).\n"
+                    f"Please optimize your search depth or lookahead (e.g. reduce minimax depth or add early exits)."
+                )
             except StrategyValidationError:
                 raise
             except Exception as e:
