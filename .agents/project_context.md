@@ -30,6 +30,7 @@ Optimizing Evo-Gambit framework with modular evaluation strategies, centralized 
 - [x] Implemented `match` CLI command for head-to-head strategy evaluation.
 - [x] Implemented Strategy Validation and Self-Correction loop with AST whitelists, mypy static type checking, and multi-state dynamic dry-run testing.
 - [x] Implemented loop-based Autoresearch strategy discovery baseline with reflective memory (ResearchJournal Pydantic model) and turn-alternating Elo playoff evaluations.
+- [x] Overhauled Evolutionary Engine by integrating a global ResearchJournal and game context into mutation/crossover prompts to match autoresearch performance.
 - [ ] Implement persistent database for evolutionary history and strategy archiving.
 - [ ] Add support for multi-agent games and league-based evaluation.
 
