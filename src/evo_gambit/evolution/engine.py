@@ -4,6 +4,8 @@ import copy
 from typing import List, Tuple, Optional, Any, Dict
 from loguru import logger
 
+from evo_gambit.evolution.llm_operators import ResearchJournal
+
 
 class Fitness:
     def __init__(self, values: Tuple[float, ...] = (0.0,)):
@@ -177,6 +179,7 @@ class EvolutionEngine:
 
         self.population: List[StrategyCandidate] = []
         self._initial_evaluated: bool = False
+        self.journal = ResearchJournal()
 
     async def evolve(
         self,
@@ -250,7 +253,9 @@ class EvolutionEngine:
                         a: StrategyCandidate, b: StrategyCandidate
                     ) -> StrategyCandidate:
                         try:
-                            res = await self.operators.crossover(a, b)
+                            res = await self.operators.crossover(
+                                a, b, journal=self.journal
+                            )
                             return StrategyCandidate(
                                 res.code,
                                 archetype=res.archetype_name,
@@ -266,7 +271,7 @@ class EvolutionEngine:
 
                     async def mut(a: StrategyCandidate) -> StrategyCandidate:
                         try:
-                            res = await self.operators.mutate(a)
+                            res = await self.operators.mutate(a, journal=self.journal)
                             return StrategyCandidate(
                                 res.code,
                                 archetype=res.archetype_name,
@@ -282,7 +287,7 @@ class EvolutionEngine:
 
                 async def mut(a: StrategyCandidate) -> StrategyCandidate:
                     try:
-                        res = await self.operators.mutate(a)
+                        res = await self.operators.mutate(a, journal=self.journal)
                         return StrategyCandidate(
                             res.code,
                             archetype=res.archetype_name,
@@ -316,5 +321,24 @@ class EvolutionEngine:
 
         # 6. Update Hall of Fame
         self.hof.add(self.population[0])
+
+        # 7. Update Research Journal based on this generation's offspring
+        if offspring and hasattr(self.operators, "update_evolution_journal"):
+            offspring_sorted = sorted(
+                offspring, key=lambda x: x.fitness.values[0], reverse=True
+            )
+            best_offspring = offspring_sorted[0]
+            worst_offspring = offspring_sorted[-1]
+            try:
+                self.journal = await self.operators.update_evolution_journal(
+                    journal=self.journal,
+                    best_candidate=best_offspring,
+                    worst_candidate=worst_offspring,
+                )
+                logger.info(
+                    f"Evolutionary Journal updated. Lessons: {self.journal.lessons_learned}"
+                )
+            except Exception as e:
+                logger.error(f"Failed to update evolutionary journal: {e}")
 
         return self.population

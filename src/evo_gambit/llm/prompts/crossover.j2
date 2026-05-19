@@ -1,9 +1,61 @@
-Perform a 'crossover' by combining logic from two existing strategies into a new, superior strategy.
+Your task is to develop a high-performance game strategy, acting as an evolutionary crossover operator.
 
-Strategy 1:
+You are playing the following game.
+Game Context:
+{{ game_context }}
+
+{% if journal %}
+### Research Memory & Lessons Learned:
+We have been evolving strategies across generations. Here is our global research journal:
+- **Lessons Learned**:
+{% for lesson in journal.lessons_learned %}
+  * {{ lesson }}
+{% else %}
+  * (No lessons learned yet.)
+{% endfor %}
+
+- **Failed Hypotheses (Avoid these approaches)**:
+{% for hypothesis in journal.failed_hypotheses %}
+  * {{ hypothesis }}
+{% else %}
+  * (No failed hypotheses yet.)
+{% endfor %}
+
+- **Successful Concepts**:
+{% for concept in journal.successful_concepts %}
+  * {{ concept }}
+{% else %}
+  * (No successful concepts yet.)
+{% endfor %}
+
+- **New Ideas/Hypotheses to Explore**:
+{% for idea in journal.next_ideas_to_try %}
+  * {{ idea }}
+{% else %}
+  * (No brainstormed ideas yet.)
+{% endfor %}
+{% endif %}
+
+### Parent Strategy 1:
+Archetype: {{ archetype1 }}
+Explanation: {{ explanation1 }}
+Elo Rating: {{ elo1 | round(1) }}
+Code:
+```python
 {{ code1 }}
+```
 
-Strategy 2:
+### Parent Strategy 2:
+Archetype: {{ archetype2 }}
+Explanation: {{ explanation2 }}
+Elo Rating: {{ elo2 | round(1) }}
+Code:
+```python
 {{ code2 }}
+```
+
+### Goal for this Iteration:
+Perform a 'crossover' by synthesizing the logic from Parent 1 and Parent 2 into a single, superior strategy.
+Analyze both parents and identify their complementary strengths. Combine their logic to create a hybrid strategy that leverages the best parts of both. Ensure the resulting code is cohesive and clean. Provide a clear explanation of how you combined them. Avoid past failed hypotheses.
 
 {% include 'base_strategy.j2' %}

@@ -26,6 +26,30 @@ class ConceptList(BaseModel):
     )
 
 
+class ResearchJournal(BaseModel):
+    """
+    Pydantic model representing the compressed reflective research memory.
+    Distills insights, hypotheses, outcomes, and future directions.
+    """
+
+    lessons_learned: List[str] = Field(
+        default_factory=list,
+        description="Core insights about what works and what doesn't in this game.",
+    )
+    failed_hypotheses: List[str] = Field(
+        default_factory=list,
+        description="Hypotheses or ideas that were tried and failed, explaining why.",
+    )
+    successful_concepts: List[str] = Field(
+        default_factory=list,
+        description="Concepts or ideas that worked well and improved the strategy.",
+    )
+    next_ideas_to_try: List[str] = Field(
+        default_factory=list,
+        description="Brainstormed ideas or specific variations to explore in future iterations.",
+    )
+
+
 class LLMGeneticOperators:
     """
     Implements genetic operators using Instructor for structured, model-agnostic workflows.
@@ -164,10 +188,23 @@ class LLMGeneticOperators:
         )
         return result
 
-    async def crossover(self, ind1: Any, ind2: Any) -> StrategyOutput:
+    async def crossover(
+        self, ind1: Any, ind2: Any, journal: Optional[ResearchJournal] = None
+    ) -> StrategyOutput:
         """Combines two strategies into a new one."""
         template = self.jinja_env.get_template("crossover.j2")
-        prompt = template.render(code1=ind1.code, code2=ind2.code)
+        prompt = template.render(
+            code1=ind1.code,
+            code2=ind2.code,
+            archetype1=ind1.archetype,
+            explanation1=ind1.explanation,
+            elo1=ind1.fitness.values[0] if ind1.fitness.valid else 0.0,
+            archetype2=ind2.archetype,
+            explanation2=ind2.explanation,
+            elo2=ind2.fitness.values[0] if ind2.fitness.valid else 0.0,
+            game_context=self.game_context,
+            journal=journal,
+        )
 
         result = await self._generate_and_validate_strategy(
             prompt=prompt,
@@ -180,10 +217,19 @@ class LLMGeneticOperators:
         )
         return result
 
-    async def mutate(self, ind: Any) -> StrategyOutput:
+    async def mutate(
+        self, ind: Any, journal: Optional[ResearchJournal] = None
+    ) -> StrategyOutput:
         """Mutates an existing strategy."""
         template = self.jinja_env.get_template("mutate.j2")
-        prompt = template.render(code=ind.code)
+        prompt = template.render(
+            code=ind.code,
+            archetype=ind.archetype,
+            explanation=ind.explanation,
+            elo=ind.fitness.values[0] if ind.fitness.valid else 0.0,
+            game_context=self.game_context,
+            journal=journal,
+        )
 
         result = await self._generate_and_validate_strategy(
             prompt=prompt,
@@ -193,5 +239,36 @@ class LLMGeneticOperators:
         )
         logger.info(
             f"Mutation complete: [Archetype: {result.archetype_name}] {result.explanation}"
+        )
+        return result
+
+    async def update_evolution_journal(
+        self,
+        journal: ResearchJournal,
+        best_candidate: Any,
+        worst_candidate: Any,
+    ) -> ResearchJournal:
+        """Updates the global evolution research journal."""
+        logger.info(
+            "Reflecting on generation results to update the evolutionary journal..."
+        )
+        template = self.jinja_env.get_template("evolution_update_journal.j2")
+        prompt = template.render(
+            game_context=self.game_context,
+            journal=journal,
+            best_candidate=best_candidate,
+            best_elo=best_candidate.fitness.values[0]
+            if best_candidate.fitness.valid
+            else 0.0,
+            worst_candidate=worst_candidate,
+            worst_elo=worst_candidate.fitness.values[0]
+            if worst_candidate.fitness.valid
+            else 0.0,
+        )
+
+        result: ResearchJournal = await self.llm.generate_structured(
+            prompt=prompt,
+            response_model=ResearchJournal,
+            system_prompt="You are an evolutionary biologist and strategic research director.",
         )
         return result
