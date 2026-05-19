@@ -11,6 +11,13 @@ Game Context:
   * (No lessons learned yet.)
 {% endfor %}
 
+- **Hypotheses Needing Refinement**:
+{% for hypothesis in journal.hypotheses_needing_refinement %}
+  * {{ hypothesis }}
+{% else %}
+  * (No hypotheses needing refinement currently.)
+{% endfor %}
+
 - **Failed Hypotheses**:
 {% for hypothesis in journal.failed_hypotheses %}
   * {{ hypothesis }}
@@ -49,7 +56,10 @@ Code:
 ### Your Task:
 Analyze this latest experiment's result and update the Research Journal:
 1. Review and refine "Lessons Learned" based on whether this idea worked or failed.
-2. If the candidate failed (Elo did not exceed the best strategy), add it to "Failed Hypotheses" explaining what was tried and why it failed.
+2. If the candidate failed (Elo did not exceed the best strategy):
+   - Think carefully: Did it fail due to a fundamentally flawed strategic concept, or did it fail because of bugs, simple execution errors, or unoptimized implementation?
+   - If it failed due to execution errors/bugs/poor implementation: Place it in "Hypotheses Needing Refinement" with a note explaining the implementation flaw, so it can be retried with better logic.
+   - If it failed because the core idea itself is strategically bad: Place it in "Failed Hypotheses" so it is permanently blacklisted.
 3. If the candidate succeeded, add it to "Successful Concepts", noting what worked.
 4. Keep the list of "New Ideas/Hypotheses to Explore" fresh. Remove any ideas that have now been attempted, and brainstorm 2-3 highly specific new directions to try in future iterations based on the latest outcome.
 

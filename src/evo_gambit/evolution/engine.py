@@ -169,6 +169,7 @@ class EvolutionEngine:
         population_size: int = 10,
         hof_max_size: int = 20,
         hof_num_all_time: int = 5,
+        max_concept_strikes: int = 3,
     ):
         self.game = game
         self.operators = operators
@@ -180,6 +181,66 @@ class EvolutionEngine:
         self.population: List[StrategyCandidate] = []
         self._initial_evaluated: bool = False
         self.journal = ResearchJournal()
+        self.max_concept_strikes = max_concept_strikes
+        self.concept_failure_counts: Dict[str, int] = {}
+
+    def _process_journal_failures(
+        self,
+        old_journal: ResearchJournal,
+        new_journal: ResearchJournal,
+        failed_candidate: StrategyCandidate,
+    ) -> ResearchJournal:
+        """
+        Intercepts new entries added to failed_hypotheses by the LLM.
+        If the failure count for this candidate's archetype is < max_concept_strikes,
+        diverts them to hypotheses_needing_refinement to prevent premature blacklisting.
+        """
+        archetype = failed_candidate.archetype
+        if not archetype or archetype == "Unknown":
+            return new_journal
+
+        self.concept_failure_counts[archetype] = (
+            self.concept_failure_counts.get(archetype, 0) + 1
+        )
+        strikes = self.concept_failure_counts[archetype]
+
+        # Identify newly added failed hypotheses
+        old_failed = set(old_journal.failed_hypotheses)
+        new_failed = new_journal.failed_hypotheses
+
+        retained_failed = []
+        diverted_to_refinement = []
+
+        for hyp in new_failed:
+            if hyp in old_failed:
+                retained_failed.append(hyp)
+            else:
+                # This is a new failed hypothesis
+                if strikes < self.max_concept_strikes:
+                    # Strike not reached yet, divert to refinement
+                    note = f" (Strike {strikes}/{self.max_concept_strikes} for archetype '{archetype}')"
+                    diverted_to_refinement.append(hyp + note)
+                else:
+                    # Strike reached, let it be failed permanently
+                    note = f" (Final Strike {strikes}/{self.max_concept_strikes} for archetype '{archetype}')"
+                    retained_failed.append(hyp + note)
+
+        # Update lists
+        new_journal.failed_hypotheses = retained_failed
+        # Append diverted items to hypotheses_needing_refinement
+        for item in diverted_to_refinement:
+            if item not in new_journal.hypotheses_needing_refinement:
+                new_journal.hypotheses_needing_refinement.append(item)
+
+        # Cleanup if maximum strikes reached (remove partial strike entries for this archetype)
+        if strikes >= self.max_concept_strikes:
+            new_journal.hypotheses_needing_refinement = [
+                item
+                for item in new_journal.hypotheses_needing_refinement
+                if f"for archetype '{archetype}'" not in item
+            ]
+
+        return new_journal
 
     async def evolve(
         self,
@@ -330,10 +391,15 @@ class EvolutionEngine:
             best_offspring = offspring_sorted[0]
             worst_offspring = offspring_sorted[-1]
             try:
-                self.journal = await self.operators.update_evolution_journal(
+                new_journal = await self.operators.update_evolution_journal(
                     journal=self.journal,
                     best_candidate=best_offspring,
                     worst_candidate=worst_offspring,
+                )
+                self.journal = self._process_journal_failures(
+                    old_journal=self.journal,
+                    new_journal=new_journal,
+                    failed_candidate=worst_offspring,
                 )
                 logger.info(
                     f"Evolutionary Journal updated. Lessons: {self.journal.lessons_learned}"

@@ -93,6 +93,14 @@ def run(
     save_hof: bool = typer.Option(
         False, "--save-hof/--no-save-hof", help="Save the entire Hall of Fame"
     ),
+    journal_dropout: float = typer.Option(
+        0.3,
+        "--journal-dropout",
+        help="Journal dropout rate to preserve diversity (0.0 to disable)",
+    ),
+    max_strikes: int = typer.Option(
+        3, "--max-strikes", help="Max strikes before a failed hypothesis is blacklisted"
+    ),
 ):
     """Run evolutionary strategy generation."""
     load_dotenv()
@@ -128,6 +136,8 @@ def run(
             save_dir,
             save_best,
             save_hof,
+            journal_dropout,
+            max_strikes,
         )
     )
 
@@ -146,6 +156,8 @@ async def async_run(
     save_dir: str,
     save_best: bool,
     save_hof: bool,
+    journal_dropout: float,
+    max_strikes: int,
 ):
     try:
         with Progress(
@@ -168,7 +180,10 @@ async def async_run(
                 request_delay=delay,
             )
             operators = LLMGeneticOperators(
-                llm=llm, game_context=game.get_rules(), game=game
+                llm=llm,
+                game_context=game.get_rules(),
+                game=game,
+                journal_dropout_rate=journal_dropout,
             )
 
             # 3. Initial Population (LLM-based with dynamic concepts)
@@ -202,6 +217,7 @@ async def async_run(
                 population_size=pop_size,
                 hof_max_size=hof_max_size,
                 hof_num_all_time=hof_num_all_time,
+                max_concept_strikes=max_strikes,
             )
 
             # 5. Evolve
@@ -360,6 +376,14 @@ def autoresearch(
     save_best: bool = typer.Option(
         True, "--save-best/--no-save-best", help="Save the best strategy"
     ),
+    journal_dropout: float = typer.Option(
+        0.3,
+        "--journal-dropout",
+        help="Journal dropout rate to preserve diversity (0.0 to disable)",
+    ),
+    max_strikes: int = typer.Option(
+        3, "--max-strikes", help="Max strikes before a failed hypothesis is blacklisted"
+    ),
 ):
     """Run baseline Autoresearch strategy discovery loop."""
     load_dotenv()
@@ -392,6 +416,8 @@ def autoresearch(
             hof_max_size,
             save_dir,
             save_best,
+            journal_dropout,
+            max_strikes,
         )
     )
 
@@ -407,6 +433,8 @@ async def async_autoresearch(
     hof_max_size: int,
     save_dir: str,
     save_best: bool,
+    journal_dropout: float,
+    max_strikes: int,
 ):
     try:
         with Progress(
@@ -436,7 +464,10 @@ async def async_autoresearch(
             )
 
             operators = LLMAutoresearchOperators(
-                llm=llm, game_context=game.get_rules(), game=game
+                llm=llm,
+                game_context=game.get_rules(),
+                game=game,
+                journal_dropout_rate=journal_dropout,
             )
 
             # 3. Setup Evaluator
@@ -452,6 +483,7 @@ async def async_autoresearch(
                 operators=operators,
                 evaluator=evaluator,
                 hof_max_size=hof_max_size,
+                max_concept_strikes=max_strikes,
             )
 
             # 5. Run Autoresearch

@@ -6,6 +6,7 @@ Game Context:
 
 ### Current Research Journal:
 - Lessons Learned: {{ journal.lessons_learned }}
+- Hypotheses Needing Refinement: {{ journal.hypotheses_needing_refinement }}
 - Failed Hypotheses: {{ journal.failed_hypotheses }}
 - Successful Concepts: {{ journal.successful_concepts }}
 - Next Ideas: {{ journal.next_ideas_to_try }}
@@ -31,6 +32,9 @@ Code Snippet (Start):
 ### Instructions:
 Update the research journal based on these outcomes. 
 1. Did the best offspring introduce a successful concept? If so, add it.
-2. Did the worst offspring demonstrate a failed hypothesis or logic trap? If so, document it to avoid repeating it.
+2. Did the worst offspring demonstrate a failed concept or logic trap?
+   - Think carefully: Did it fail due to a fundamentally flawed strategic concept, or did it fail because of bugs, simple execution errors, or unoptimized implementation?
+   - If it failed due to execution errors/bugs/poor implementation: Place it in "Hypotheses Needing Refinement" with a note explaining the implementation flaw, so it can be retried with better logic.
+   - If it failed because the core idea itself is strategically bad: Place it in "Failed Hypotheses" so it is permanently blacklisted.
 3. Formulate new ideas or directions for future generations to explore.
 Return a structured ResearchJournal.

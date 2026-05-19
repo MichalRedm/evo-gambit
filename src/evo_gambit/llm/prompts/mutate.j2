@@ -14,7 +14,14 @@ We have been evolving strategies across generations. Here is our global research
   * (No lessons learned yet.)
 {% endfor %}
 
-- **Failed Hypotheses (Avoid these approaches)**:
+- **Hypotheses Needing Refinement (Failed due to implementation bugs/errors, retry with better or optimized logic)**:
+{% for hypothesis in journal.hypotheses_needing_refinement %}
+  * {{ hypothesis }}
+{% else %}
+  * (No hypotheses needing refinement currently.)
+{% endfor %}
+
+- **Failed Hypotheses (Fundamentally flawed strategic concepts - strictly avoid these approaches)**:
 {% for hypothesis in journal.failed_hypotheses %}
   * {{ hypothesis }}
 {% else %}

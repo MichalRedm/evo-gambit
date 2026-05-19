@@ -36,9 +36,13 @@ class ResearchJournal(BaseModel):
         default_factory=list,
         description="Core insights about what works and what doesn't in this game.",
     )
+    hypotheses_needing_refinement: List[str] = Field(
+        default_factory=list,
+        description="Concepts that failed due to implementation errors or bugs, not fundamentally flawed strategies. Keep these in mind to retry.",
+    )
     failed_hypotheses: List[str] = Field(
         default_factory=list,
-        description="Hypotheses or ideas that were tried and failed, explaining why.",
+        description="Fundamentally flawed strategic concepts. Use this ONLY for bad concepts, not for bad implementations.",
     )
     successful_concepts: List[str] = Field(
         default_factory=list,
@@ -56,10 +60,17 @@ class LLMGeneticOperators:
     Secures code generation via AST, mypy typechecking, and dry-run validation with automated self-correction retries.
     """
 
-    def __init__(self, llm: Any, game_context: str = "", game: Any = None):
+    def __init__(
+        self,
+        llm: Any,
+        game_context: str = "",
+        game: Any = None,
+        journal_dropout_rate: float = 0.3,
+    ):
         self.llm = llm  # This is the LiteLLM provider instance
         self.game_context = game_context
         self.game = game
+        self.journal_dropout_rate = journal_dropout_rate
         self.validator = StrategyValidator(game=game)
 
         # Setup Jinja2 environment
@@ -73,6 +84,35 @@ class LLMGeneticOperators:
             async_client=True,
             mode=instructor.Mode.MD_JSON,
         )
+
+    def _apply_journal_dropout(
+        self, journal: Optional[ResearchJournal]
+    ) -> Optional[ResearchJournal]:
+        """Randomly drops out lessons and failed hypotheses to prevent premature convergence."""
+        if journal is None:
+            return None
+        if self.journal_dropout_rate <= 0.0:
+            return journal
+
+        import random
+
+        # Create a shallow copy of the journal to avoid modifying the global instance
+        dropped_journal = ResearchJournal(
+            lessons_learned=[
+                x
+                for x in journal.lessons_learned
+                if random.random() > self.journal_dropout_rate
+            ],
+            hypotheses_needing_refinement=journal.hypotheses_needing_refinement,
+            failed_hypotheses=[
+                x
+                for x in journal.failed_hypotheses
+                if random.random() > self.journal_dropout_rate
+            ],
+            successful_concepts=journal.successful_concepts,
+            next_ideas_to_try=journal.next_ideas_to_try,
+        )
+        return dropped_journal
 
     async def _generate_and_validate_strategy(
         self,
@@ -203,7 +243,7 @@ class LLMGeneticOperators:
             explanation2=ind2.explanation,
             elo2=ind2.fitness.values[0] if ind2.fitness.valid else 0.0,
             game_context=self.game_context,
-            journal=journal,
+            journal=self._apply_journal_dropout(journal),
         )
 
         result = await self._generate_and_validate_strategy(
@@ -228,7 +268,7 @@ class LLMGeneticOperators:
             explanation=ind.explanation,
             elo=ind.fitness.values[0] if ind.fitness.valid else 0.0,
             game_context=self.game_context,
-            journal=journal,
+            journal=self._apply_journal_dropout(journal),
         )
 
         result = await self._generate_and_validate_strategy(
