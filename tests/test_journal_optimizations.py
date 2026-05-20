@@ -1,6 +1,6 @@
 from unittest.mock import MagicMock
 from evo_gambit.evolution.llm_operators import ResearchJournal, LLMGeneticOperators
-from evo_gambit.evolution.engine import EvolutionEngine, StrategyCandidate
+from evo_gambit.evolution.engine import EvolutionEngine, StrategyCandidate, process_journal_failures
 from evo_gambit.evolution.evaluator import StrategyEvaluator
 from evo_gambit.game import RPSGame
 
@@ -57,10 +57,12 @@ def test_three_strikes_automatic():
         failed_hypotheses=["Aggressive rushing fails because of early defense."]
     )
 
-    processed_1 = engine._process_journal_failures(
+    processed_1 = process_journal_failures(
         old_journal=old_journal,
         new_journal=new_journal_1,
-        failed_candidate=failed_cand,
+        failed_archetype=failed_cand.archetype,
+        concept_failure_counts=engine.concept_failure_counts,
+        max_concept_strikes=engine.max_concept_strikes,
     )
 
     # Since strikes (1) < max (2), it should be diverted to refinement
@@ -81,10 +83,12 @@ def test_three_strikes_automatic():
         hypotheses_needing_refinement=old_journal_2.hypotheses_needing_refinement,
     )
 
-    processed_2 = engine._process_journal_failures(
+    processed_2 = process_journal_failures(
         old_journal=old_journal_2,
         new_journal=new_journal_2,
-        failed_candidate=failed_cand,
+        failed_archetype=failed_cand.archetype,
+        concept_failure_counts=engine.concept_failure_counts,
+        max_concept_strikes=engine.max_concept_strikes,
     )
 
     # Since strikes (2) >= max (2), the new failed hypotheses stay in failed_hypotheses (permanently blacklisted)
