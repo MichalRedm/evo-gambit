@@ -1,7 +1,7 @@
 import asyncio
 from typing import Optional
 import sys
-import warnings
+
 import typer
 from rich.console import Console
 from rich.table import Table
@@ -14,10 +14,6 @@ from evo_gambit.evolution import EvolutionEngine, LLMGeneticOperators, StrategyC
 from evo_gambit.evolution.evaluator import StrategyEvaluator
 from evo_gambit.llm.factory import LLMProviderFactory
 from evo_gambit.llm.stats import global_usage_tracker
-
-# Suppress the persistent instructor/gemini FutureWarning
-warnings.filterwarnings("ignore", category=FutureWarning, module="instructor")
-warnings.filterwarnings("ignore", category=FutureWarning, module="google.generativeai")
 
 # Force UTF-8 for Windows compatibility and rich formatting
 if sys.platform == "win32":
