@@ -1,6 +1,10 @@
 from unittest.mock import MagicMock
 from evo_gambit.evolution.llm_operators import ResearchJournal, LLMGeneticOperators
-from evo_gambit.evolution.engine import EvolutionEngine, StrategyCandidate, process_journal_failures
+from evo_gambit.evolution.engine import (
+    EvolutionEngine,
+    StrategyCandidate,
+    process_journal_failures,
+)
 from evo_gambit.evolution.evaluator import StrategyEvaluator
 from evo_gambit.game import RPSGame
 
