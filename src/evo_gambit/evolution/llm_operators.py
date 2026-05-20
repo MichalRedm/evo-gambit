@@ -258,7 +258,10 @@ class LLMGeneticOperators:
         return result
 
     async def mutate(
-        self, ind: Any, journal: Optional[ResearchJournal] = None
+        self,
+        ind: Any,
+        journal: Optional[ResearchJournal] = None,
+        mutation_type: str = "micro",
     ) -> StrategyOutput:
         """Mutates an existing strategy."""
         template = self.jinja_env.get_template("mutate.j2")
@@ -269,6 +272,7 @@ class LLMGeneticOperators:
             elo=ind.fitness.values[0] if ind.fitness.valid else 0.0,
             game_context=self.game_context,
             journal=self._apply_journal_dropout(journal),
+            mutation_type=mutation_type,
         )
 
         result = await self._generate_and_validate_strategy(
@@ -278,7 +282,7 @@ class LLMGeneticOperators:
             initial_explanation=ind.explanation or "Mutation of existing concept.",
         )
         logger.info(
-            f"Mutation complete: [Archetype: {result.archetype_name}] {result.explanation}"
+            f"Mutation complete [{mutation_type.upper()}]: [Archetype: {result.archetype_name}] {result.explanation}"
         )
         return result
 

@@ -7,6 +7,65 @@ from loguru import logger
 from evo_gambit.evolution.llm_operators import ResearchJournal
 
 
+def process_journal_failures(
+    old_journal: ResearchJournal,
+    new_journal: ResearchJournal,
+    failed_archetype: str,
+    concept_failure_counts: Dict[str, int],
+    max_concept_strikes: int,
+) -> ResearchJournal:
+    """
+    Intercepts new entries added to failed_hypotheses by the LLM.
+    If the failure count for this archetype is < max_concept_strikes,
+    diverts them to hypotheses_needing_refinement to prevent premature blacklisting.
+    """
+    if not failed_archetype or failed_archetype == "Unknown":
+        return new_journal
+
+    concept_failure_counts[failed_archetype] = (
+        concept_failure_counts.get(failed_archetype, 0) + 1
+    )
+    strikes = concept_failure_counts[failed_archetype]
+
+    # Identify newly added failed hypotheses
+    old_failed = set(old_journal.failed_hypotheses)
+    new_failed = new_journal.failed_hypotheses
+
+    retained_failed = []
+    diverted_to_refinement = []
+
+    for hyp in new_failed:
+        if hyp in old_failed:
+            retained_failed.append(hyp)
+        else:
+            # This is a new failed hypothesis
+            if strikes < max_concept_strikes:
+                # Strike not reached yet, divert to refinement
+                note = f" (Strike {strikes}/{max_concept_strikes} for archetype '{failed_archetype}')"
+                diverted_to_refinement.append(hyp + note)
+            else:
+                # Strike reached, let it be failed permanently
+                note = f" (Final Strike {strikes}/{max_concept_strikes} for archetype '{failed_archetype}')"
+                retained_failed.append(hyp + note)
+
+    # Update lists
+    new_journal.failed_hypotheses = retained_failed
+    # Append diverted items to hypotheses_needing_refinement
+    for item in diverted_to_refinement:
+        if item not in new_journal.hypotheses_needing_refinement:
+            new_journal.hypotheses_needing_refinement.append(item)
+
+    # Cleanup if maximum strikes reached (remove partial strike entries for this archetype)
+    if strikes >= max_concept_strikes:
+        new_journal.hypotheses_needing_refinement = [
+            item
+            for item in new_journal.hypotheses_needing_refinement
+            if f"for archetype '{failed_archetype}'" not in item
+        ]
+
+    return new_journal
+
+
 class Fitness:
     def __init__(self, values: Tuple[float, ...] = (0.0,)):
         self.values: Tuple[float, ...] = values
@@ -23,6 +82,8 @@ class StrategyCandidate:
         archetype: str = "Unknown",
         explanation: str = "",
         generation: int = 0,
+        age: int = 0,
+        last_improved_generation: int = 0,
     ):
         self.code: str = code
         self.source_code: str = code
@@ -30,6 +91,8 @@ class StrategyCandidate:
         self.archetype: str = archetype
         self.explanation: str = explanation
         self.generation: int = generation
+        self.age: int = age
+        self.last_improved_generation: int = last_improved_generation
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert strategy to a serializable dictionary."""
@@ -38,6 +101,8 @@ class StrategyCandidate:
             "archetype": self.archetype,
             "explanation": self.explanation,
             "generation": self.generation,
+            "age": self.age,
+            "last_improved_generation": self.last_improved_generation,
             "fitness": {
                 "elo": self.fitness.values[0],
                 "valid": self.fitness.valid,
@@ -74,6 +139,8 @@ class StrategyCandidate:
             archetype=data.get("archetype", "Manual Strategy"),
             explanation=data.get("explanation", "No explanation provided."),
             generation=data.get("generation", 0),
+            age=data.get("age", 0),
+            last_improved_generation=data.get("last_improved_generation", 0),
         )
 
         # Handle fitness optionally
@@ -184,64 +251,6 @@ class EvolutionEngine:
         self.max_concept_strikes = max_concept_strikes
         self.concept_failure_counts: Dict[str, int] = {}
 
-    def _process_journal_failures(
-        self,
-        old_journal: ResearchJournal,
-        new_journal: ResearchJournal,
-        failed_candidate: StrategyCandidate,
-    ) -> ResearchJournal:
-        """
-        Intercepts new entries added to failed_hypotheses by the LLM.
-        If the failure count for this candidate's archetype is < max_concept_strikes,
-        diverts them to hypotheses_needing_refinement to prevent premature blacklisting.
-        """
-        archetype = failed_candidate.archetype
-        if not archetype or archetype == "Unknown":
-            return new_journal
-
-        self.concept_failure_counts[archetype] = (
-            self.concept_failure_counts.get(archetype, 0) + 1
-        )
-        strikes = self.concept_failure_counts[archetype]
-
-        # Identify newly added failed hypotheses
-        old_failed = set(old_journal.failed_hypotheses)
-        new_failed = new_journal.failed_hypotheses
-
-        retained_failed = []
-        diverted_to_refinement = []
-
-        for hyp in new_failed:
-            if hyp in old_failed:
-                retained_failed.append(hyp)
-            else:
-                # This is a new failed hypothesis
-                if strikes < self.max_concept_strikes:
-                    # Strike not reached yet, divert to refinement
-                    note = f" (Strike {strikes}/{self.max_concept_strikes} for archetype '{archetype}')"
-                    diverted_to_refinement.append(hyp + note)
-                else:
-                    # Strike reached, let it be failed permanently
-                    note = f" (Final Strike {strikes}/{self.max_concept_strikes} for archetype '{archetype}')"
-                    retained_failed.append(hyp + note)
-
-        # Update lists
-        new_journal.failed_hypotheses = retained_failed
-        # Append diverted items to hypotheses_needing_refinement
-        for item in diverted_to_refinement:
-            if item not in new_journal.hypotheses_needing_refinement:
-                new_journal.hypotheses_needing_refinement.append(item)
-
-        # Cleanup if maximum strikes reached (remove partial strike entries for this archetype)
-        if strikes >= self.max_concept_strikes:
-            new_journal.hypotheses_needing_refinement = [
-                item
-                for item in new_journal.hypotheses_needing_refinement
-                if f"for archetype '{archetype}'" not in item
-            ]
-
-        return new_journal
-
     async def evolve(
         self,
         gens: int,
@@ -274,6 +283,8 @@ class EvolutionEngine:
                 archetype=winner.archetype,
                 explanation=winner.explanation,
                 generation=winner.generation,
+                age=winner.age,
+                last_improved_generation=winner.last_improved_generation,
             )
             clone.fitness.values = winner.fitness.values
             clone.fitness.valid = winner.fitness.valid
@@ -293,6 +304,11 @@ class EvolutionEngine:
             for ind in self.population:
                 if ind.fitness.values == (0.0,):
                     ind.fitness.values = (self.evaluator.anchor.fitness.values[0],)
+
+        # Update ages for current population
+        for ind in self.population:
+            ind.age += 1
+            ind._old_elo = ind.fitness.values[0]
 
         # 1. Selection
         if not self._initial_evaluated:
@@ -322,6 +338,8 @@ class EvolutionEngine:
                                 archetype=res.archetype_name,
                                 explanation=res.explanation,
                                 generation=gen_idx,
+                                age=0,
+                                last_improved_generation=gen_idx,
                             )
                         except Exception as e:
                             logger.error(f"Crossover failed: {e}")
@@ -332,12 +350,23 @@ class EvolutionEngine:
 
                     async def mut(a: StrategyCandidate) -> StrategyCandidate:
                         try:
-                            res = await self.operators.mutate(a, journal=self.journal)
+                            mutation_type = "micro"
+                            if (
+                                a.age > 0
+                                and (gen_idx - a.last_improved_generation) >= 2
+                            ):
+                                mutation_type = "macro"
+
+                            res = await self.operators.mutate(
+                                a, journal=self.journal, mutation_type=mutation_type
+                            )
                             return StrategyCandidate(
                                 res.code,
                                 archetype=res.archetype_name,
                                 explanation=res.explanation,
                                 generation=gen_idx,
+                                age=0,
+                                last_improved_generation=gen_idx,
                             )
                         except Exception as e:
                             logger.error(f"Mutation failed: {e}")
@@ -348,12 +377,20 @@ class EvolutionEngine:
 
                 async def mut(a: StrategyCandidate) -> StrategyCandidate:
                     try:
-                        res = await self.operators.mutate(a, journal=self.journal)
+                        mutation_type = "micro"
+                        if a.age > 0 and (gen_idx - a.last_improved_generation) >= 2:
+                            mutation_type = "macro"
+
+                        res = await self.operators.mutate(
+                            a, journal=self.journal, mutation_type=mutation_type
+                        )
                         return StrategyCandidate(
                             res.code,
                             archetype=res.archetype_name,
                             explanation=res.explanation,
                             generation=gen_idx,
+                            age=0,
+                            last_improved_generation=gen_idx,
                         )
                     except Exception as e:
                         logger.error(f"Mutation failed: {e}")
@@ -370,15 +407,40 @@ class EvolutionEngine:
         for ind in offspring:
             # Start slightly below average to ensure they have to "prove" themselves
             ind.fitness.values = (avg_pop_elo - 10.0,)
+            ind._old_elo = ind.fitness.values[0]
 
         # 4. Evaluate offspring
         for ind in offspring:
             self.evaluate_individual(ind)
 
-        # 5. ELITISM: Combine parents and children, keep the absolute best
+        # Track Elo improvements
         combined = self.population + offspring
+        for ind in combined:
+            if hasattr(ind, "_old_elo"):
+                if ind.fitness.values[0] > ind._old_elo:
+                    ind.last_improved_generation = gen_idx
+
+        # 5. ELITISM with Age-Based Grace Period
         combined.sort(key=lambda x: x.fitness.values[0], reverse=True)
-        self.population = combined[: self.population_size]
+
+        survivors = []
+        protected_slots = 2
+        protected_count = 0
+
+        # First pass: Protect brand new strategies (age == 0) up to protected_slots
+        for ind in combined:
+            if ind.age == 0 and protected_count < protected_slots:
+                survivors.append(ind)
+                protected_count += 1
+
+        # Second pass: Fill remaining slots with the highest Elo strategies not already selected
+        for ind in combined:
+            if len(survivors) >= self.population_size:
+                break
+            if ind not in survivors:
+                survivors.append(ind)
+
+        self.population = survivors
 
         # 6. Update Hall of Fame
         self.hof.add(self.population[0])
@@ -396,10 +458,12 @@ class EvolutionEngine:
                     best_candidate=best_offspring,
                     worst_candidate=worst_offspring,
                 )
-                self.journal = self._process_journal_failures(
+                self.journal = process_journal_failures(
                     old_journal=self.journal,
                     new_journal=new_journal,
-                    failed_candidate=worst_offspring,
+                    failed_archetype=worst_offspring.archetype,
+                    concept_failure_counts=self.concept_failure_counts,
+                    max_concept_strikes=self.max_concept_strikes,
                 )
                 logger.info(
                     f"Evolutionary Journal updated. Lessons: {self.journal.lessons_learned}"

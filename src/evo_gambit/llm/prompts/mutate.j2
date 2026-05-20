@@ -53,8 +53,10 @@ Code:
 ```
 
 ### Goal for this Iteration:
-Perform a 'mutation' on the target strategy. 
-Identify potential weaknesses or areas for optimization in the current logic. If the Elo is low, make a significant change or incorporate a new idea from the journal. If the Elo is high, make targeted optimizations while preserving its core successful logic. 
-Provide a clear explanation of what improvement you are trying to make. Avoid past failed hypotheses.
+{% if mutation_type == 'macro' %}
+This strategy's current implementation has plateaued. Identify the structural limitations in its code (e.g., static evaluation vs dynamic lookahead). Perform a deep architectural refactoring to overcome these limits while preserving the original strategic intent. You may introduce new paradigms from the Research Journal. Avoid past failed hypotheses.
+{% else %}
+This is a highly successful strategy. Do not change its core architecture. Optimize its logic, fix edge-case bugs, or tune its evaluation weights. Provide a clear explanation of what improvement you are trying to make. Avoid past failed hypotheses.
+{% endif %}
 
 {% include 'base_strategy.j2' %}

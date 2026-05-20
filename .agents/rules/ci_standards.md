@@ -4,10 +4,12 @@
 - Use `ruff` for all Python code.
 - Run `ruff check .` to verify compliance.
 - Run `ruff format .` to apply formatting.
+- Run `ruff format --check .` to verify formatting compliance.
 
 ## Pre-Push Requirements
 - Ensure all tests pass: `pytest`.
-- Ensure ruff check passes.
+- Ensure `ruff check .` passes.
+- Ensure `ruff format --check .` passes.
 
 ## GitHub Actions
 - All PRs and pushes to `main` must pass the `ci.yml` workflow.

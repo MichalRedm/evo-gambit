@@ -31,6 +31,8 @@ Optimizing Evo-Gambit framework with modular evaluation strategies, centralized 
 - [x] Implemented Strategy Validation and Self-Correction loop with AST whitelists, mypy static type checking, and multi-state dynamic dry-run testing.
 - [x] Implemented loop-based Autoresearch strategy discovery baseline with reflective memory (ResearchJournal Pydantic model) and turn-alternating Elo playoff evaluations.
 - [x] Overhauled Evolutionary Engine by integrating a global ResearchJournal and game context into mutation/crossover prompts to match autoresearch performance.
+- [x] Redesigned the Evolutionary Engine with macro/micro mutations, concept synthesis crossover, and age-based survival to prevent syntactic local minima, achieving parity with the Autoresearch baseline.
+- [x] Refactored journal failure processing into a shared, robust top-level utility function `process_journal_failures` in `src/evo_gambit/evolution/engine.py`.
 - [ ] Implement persistent database for evolutionary history and strategy archiving.
 - [ ] Add support for multi-agent games and league-based evaluation.
 
