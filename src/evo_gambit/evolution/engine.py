@@ -5,6 +5,7 @@ from typing import List, Tuple, Optional, Any, Dict
 from loguru import logger
 
 from evo_gambit.evolution.llm_operators import ResearchJournal
+from evo_gambit.llm.stats import global_usage_tracker
 
 
 def process_journal_failures(
@@ -256,11 +257,40 @@ class EvolutionEngine:
         gens: int,
         initial_population: Optional[List[StrategyCandidate]] = None,
         progress: Optional[Any] = None,
+        max_tokens: Optional[int] = None,
     ) -> List[StrategyCandidate]:
         """Runs the evolutionary loop for a specified number of generations."""
         population = initial_population
+        if population is not None:
+            self.population = population
+
+        # Initialize Elos for initial population if not set
+        for ind in self.population:
+            if ind.fitness.values == (0.0,):
+                ind.fitness.values = (self.evaluator.anchor.fitness.values[0],)
+
+        if not self._initial_evaluated and self.population:
+            logger.info("Evaluating initial population...")
+            for ind in self.population:
+                self.evaluate_individual(ind)
+            self.population.sort(key=lambda x: x.fitness.values[0], reverse=True)
+            self.hof.add(self.population[0])
+            self._initial_evaluated = True
+
         for g in range(gens):
+            if max_tokens is not None and global_usage_tracker.total_tokens >= max_tokens:
+                logger.info(
+                    f"Token limit reached ({global_usage_tracker.total_tokens} >= {max_tokens}). "
+                    f"Terminating evolutionary loop."
+                )
+                break
+
             desc = f"Generation {g + 1}/{gens}"
+            if max_tokens is not None:
+                desc += f" | Tokens: {global_usage_tracker.total_tokens}/{max_tokens}"
+            else:
+                desc += f" | Tokens: {global_usage_tracker.total_tokens}"
+
             if progress:
                 progress.add_task(description=desc, total=None)
             else:

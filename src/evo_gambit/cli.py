@@ -1,4 +1,5 @@
 import asyncio
+from typing import Optional
 import sys
 import warnings
 import typer
@@ -69,7 +70,8 @@ def run(
         "ollama/phi3", "--model", "-m", help="LiteLLM model identifier"
     ),
     pop_size: int = typer.Option(10, "--pop-size", "-p", help="Population size"),
-    gens: int = typer.Option(5, "--gens", "-n", help="Number of generations"),
+    gens: Optional[int] = typer.Option(None, "--gens", "-n", help="Number of generations"),
+    max_tokens: Optional[int] = typer.Option(None, "--max-tokens", help="Max tokens before termination"),
     concurrency: int = typer.Option(
         5, "--concurrency", "-c", help="Max concurrent LLM requests"
     ),
@@ -127,6 +129,7 @@ def run(
             model,
             pop_size,
             gens,
+            max_tokens,
             concurrency,
             delay,
             elo_k_factor,
@@ -146,7 +149,8 @@ async def async_run(
     game_key: str,
     model: str,
     pop_size: int,
-    gens: int,
+    gens: Optional[int],
+    max_tokens: Optional[int],
     concurrency: int,
     delay: float,
     elo_k_factor: float,
@@ -159,6 +163,9 @@ async def async_run(
     journal_dropout: float,
     max_strikes: int,
 ):
+    if gens is None:
+        gens = 5 if max_tokens is None else 100000
+
     try:
         with Progress(
             SpinnerColumn(),
@@ -227,6 +234,7 @@ async def async_run(
             final_population = await engine.evolve(
                 gens=gens,
                 initial_population=population,
+                max_tokens=max_tokens,
             )
 
             # 6. Saving results
@@ -251,6 +259,11 @@ async def async_run(
                 )
 
             # 7. Results
+            if max_tokens is not None and global_usage_tracker.total_tokens >= max_tokens:
+                console.print(
+                    f"\n[yellow]Termination triggered: Token limit of {max_tokens:,} reached or exceeded "
+                    f"(Used: {global_usage_tracker.total_tokens:,}).[/yellow]"
+                )
             console.print("\n[bold green]Evolution Complete![/bold green]")
             # Best strategy is the first member of the final population
             best = final_population[0]
@@ -355,7 +368,8 @@ def autoresearch(
     model: str = typer.Option(
         "openai/gpt-oss-120b", "--model", "-m", help="LiteLLM model identifier"
     ),
-    iters: int = typer.Option(10, "--iters", "-i", help="Number of search iterations"),
+    iters: Optional[int] = typer.Option(None, "--iters", "-i", help="Number of search iterations"),
+    max_tokens: Optional[int] = typer.Option(None, "--max-tokens", help="Max tokens before termination"),
     concurrency: int = typer.Option(
         5, "--concurrency", "-c", help="Max concurrent LLM requests"
     ),
@@ -409,6 +423,7 @@ def autoresearch(
             game_key,
             model,
             iters,
+            max_tokens,
             concurrency,
             delay,
             elo_k_factor,
@@ -425,7 +440,8 @@ def autoresearch(
 async def async_autoresearch(
     game_key: str,
     model: str,
-    iters: int,
+    iters: Optional[int],
+    max_tokens: Optional[int],
     concurrency: int,
     delay: float,
     elo_k_factor: float,
@@ -436,6 +452,9 @@ async def async_autoresearch(
     journal_dropout: float,
     max_strikes: int,
 ):
+    if iters is None:
+        iters = 10 if max_tokens is None else 100000
+
     try:
         with Progress(
             SpinnerColumn(),
@@ -493,6 +512,7 @@ async def async_autoresearch(
 
             best = await engine.search(
                 iters=iters,
+                max_tokens=max_tokens,
             )
 
             # 6. Save results
@@ -510,6 +530,11 @@ async def async_autoresearch(
                 console.print(f"[green]Best strategy saved to {save_path}[/green]")
 
             # 7. Print Results
+            if max_tokens is not None and global_usage_tracker.total_tokens >= max_tokens:
+                console.print(
+                    f"\n[yellow]Termination triggered: Token limit of {max_tokens:,} reached or exceeded "
+                    f"(Used: {global_usage_tracker.total_tokens:,}).[/yellow]"
+                )
             console.print("\n[bold green]Autoresearch Loop Complete![/bold green]")
             console.print(
                 f"\n[bold]Best Strategy (Elo: {best.fitness.values[0]:.2f}):[/bold]"

@@ -12,6 +12,7 @@ from evo_gambit.evolution.llm_operators import (
     ResearchJournal,
 )
 from evo_gambit.evolution.evaluator import StrategyEvaluator
+from evo_gambit.llm.stats import global_usage_tracker
 
 
 class LLMAutoresearchOperators(LLMGeneticOperators):
@@ -124,6 +125,7 @@ class AutoresearchEngine:
         self,
         iters: int,
         progress: Optional[Any] = None,
+        max_tokens: Optional[int] = None,
     ) -> StrategyCandidate:
         """
         Runs the Autoresearch loop for a specified number of iterations.
@@ -189,7 +191,19 @@ class AutoresearchEngine:
 
         # 4. Iterative Loop
         for i in range(iters):
+            if max_tokens is not None and global_usage_tracker.total_tokens >= max_tokens:
+                logger.info(
+                    f"Token limit reached ({global_usage_tracker.total_tokens} >= {max_tokens}). "
+                    f"Terminating autoresearch loop."
+                )
+                break
+
             desc = f"Iteration {i + 1}/{iters}"
+            if max_tokens is not None:
+                desc += f" | Tokens: {global_usage_tracker.total_tokens}/{max_tokens}"
+            else:
+                desc += f" | Tokens: {global_usage_tracker.total_tokens}"
+
             if progress:
                 progress.add_task(description=desc, total=None)
             else:
