@@ -64,3 +64,19 @@ All generated strategy code undergoes a rigorous validation process prior to com
 3. **Static Type Safety**: Automatically maps game-specific observation models (`CheaterObservation`, `TicTacToeObservation`, `RPSObservation`) to the strategy signature and executes `mypy --strict-equality` to catch logical semantic type errors (such as boolean-string comparison mismatches).
 4. **Multi-State Dynamic Dry-Run**: Compiles the strategy and dry-runs it against 3 distinct simulated game states (initial, mid-game, late-game). Validates that no runtime exceptions are raised and only legal moves are selected (using `ValidationDecision` to intercept and raise errors on illegal move selections).
 5. **LLM Self-Correction**: If any validation phase fails, the exact line-mapped diagnostics (syntax tracebacks, type mismatch details, or logic errors) are fed back to a self-correction retry loop (up to 3 retries) using Jinja2 prompts to automatically repair the strategy code before it is compilation-ready.
+
+## 7. LLM-EA Operators & Survival Mechanics
+To overcome LLM syntax anchoring and prevent convergence to greedy local minima, the Evolutionary Engine employs advanced genetic operators and custom survival mechanics:
+1. **Macro vs. Micro Mutations**:
+   - **Micro Mutations** (`mutate.j2`): Fine-tunes active, high-performing strategies by introducing minor stylistic or parameter adjustments.
+   - **Macro Mutations** (`mutate.j2`): Triggered when a candidate has stagnated (failed to improve its Elo for 2 consecutive generations). Instructs the LLM to perform deep architectural refactoring and invent novel paradigms (e.g., transitioning from static weights to dynamic lookahead simulation).
+2. **Concept Synthesis Crossover** (`crossover.j2`):
+   - Overhauls classical line-by-line crossover by enforcing *Concept Synthesis*. The LLM is instructed to identify and merge the core structural ideas and logic of two parent strategies, synthesizing a brand new, clean-room program from scratch.
+3. **Age-Based Survival & Grace Periods**:
+   - Every candidate is tracked with an `age` counter representing generations survived.
+   - Newly evolved or deeply mutated candidates (`age == 0`) are granted a **1-generation grace period** during tournament selection. They are shielded from elimination by the Elitism selection filter. This protects complex but initially unoptimized paradigms, allowing them to mature and optimize.
+4. **Three-Strike Concept Blacklisting**:
+   - The evolutionary and autoresearch engines utilize `process_journal_failures` to intercept newly added failed hypotheses from the LLM.
+   - If an archetype's failure count is below `max_concept_strikes`, the hypothesis is diverted into `hypotheses_needing_refinement` so the LLM can try to fix it.
+   - If the failure count reaches the strike limit, the archetype's hypotheses are permanently retained in `failed_hypotheses` as a permanent blacklist.
+
