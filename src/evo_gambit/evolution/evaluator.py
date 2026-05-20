@@ -10,6 +10,7 @@ from .engine import StrategyCandidate, EloEvaluator, RandomCandidate, HallOfFame
 
 class StrategyTimeout(BaseException):
     """Custom exception raised when a strategy's action selection times out."""
+
     pass
 
 

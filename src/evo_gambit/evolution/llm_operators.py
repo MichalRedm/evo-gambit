@@ -258,7 +258,10 @@ class LLMGeneticOperators:
         return result
 
     async def mutate(
-        self, ind: Any, journal: Optional[ResearchJournal] = None, mutation_type: str = 'micro'
+        self,
+        ind: Any,
+        journal: Optional[ResearchJournal] = None,
+        mutation_type: str = "micro",
     ) -> StrategyOutput:
         """Mutates an existing strategy."""
         template = self.jinja_env.get_template("mutate.j2")

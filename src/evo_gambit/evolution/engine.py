@@ -6,6 +6,7 @@ from loguru import logger
 
 from evo_gambit.evolution.llm_operators import ResearchJournal
 
+
 def process_journal_failures(
     old_journal: ResearchJournal,
     new_journal: ResearchJournal,
@@ -250,8 +251,6 @@ class EvolutionEngine:
         self.max_concept_strikes = max_concept_strikes
         self.concept_failure_counts: Dict[str, int] = {}
 
-
-
     async def evolve(
         self,
         gens: int,
@@ -352,10 +351,15 @@ class EvolutionEngine:
                     async def mut(a: StrategyCandidate) -> StrategyCandidate:
                         try:
                             mutation_type = "micro"
-                            if a.age > 0 and (gen_idx - a.last_improved_generation) >= 2:
+                            if (
+                                a.age > 0
+                                and (gen_idx - a.last_improved_generation) >= 2
+                            ):
                                 mutation_type = "macro"
 
-                            res = await self.operators.mutate(a, journal=self.journal, mutation_type=mutation_type)
+                            res = await self.operators.mutate(
+                                a, journal=self.journal, mutation_type=mutation_type
+                            )
                             return StrategyCandidate(
                                 res.code,
                                 archetype=res.archetype_name,
@@ -377,7 +381,9 @@ class EvolutionEngine:
                         if a.age > 0 and (gen_idx - a.last_improved_generation) >= 2:
                             mutation_type = "macro"
 
-                        res = await self.operators.mutate(a, journal=self.journal, mutation_type=mutation_type)
+                        res = await self.operators.mutate(
+                            a, journal=self.journal, mutation_type=mutation_type
+                        )
                         return StrategyCandidate(
                             res.code,
                             archetype=res.archetype_name,
@@ -410,30 +416,30 @@ class EvolutionEngine:
         # Track Elo improvements
         combined = self.population + offspring
         for ind in combined:
-            if hasattr(ind, '_old_elo'):
+            if hasattr(ind, "_old_elo"):
                 if ind.fitness.values[0] > ind._old_elo:
                     ind.last_improved_generation = gen_idx
 
         # 5. ELITISM with Age-Based Grace Period
         combined.sort(key=lambda x: x.fitness.values[0], reverse=True)
-        
+
         survivors = []
         protected_slots = 2
         protected_count = 0
-        
+
         # First pass: Protect brand new strategies (age == 0) up to protected_slots
         for ind in combined:
             if ind.age == 0 and protected_count < protected_slots:
                 survivors.append(ind)
                 protected_count += 1
-                
+
         # Second pass: Fill remaining slots with the highest Elo strategies not already selected
         for ind in combined:
             if len(survivors) >= self.population_size:
                 break
             if ind not in survivors:
                 survivors.append(ind)
-                
+
         self.population = survivors
 
         # 6. Update Hall of Fame

@@ -119,6 +119,7 @@ class StrategyValidator:
         """Executes a function with a wall-clock time limit using sys.settrace."""
         import sys
         import time
+
         start_time = time.time()
 
         def trace_lines(frame: Any, event: str, arg: Any) -> Any:
@@ -462,7 +463,7 @@ class GameProxy:
                 self.execute_with_timeout(
                     select_action_fn,
                     (obs, moves, game_proxy, decision, memory),
-                    0.5  # Cap dry-run selection at 0.5 seconds
+                    0.5,  # Cap dry-run selection at 0.5 seconds
                 )
             except StrategyTimeout:
                 raise StrategyValidationError(

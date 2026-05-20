@@ -1,7 +1,11 @@
 from typing import Optional, Any
 from loguru import logger
 
-from evo_gambit.evolution.engine import StrategyCandidate, HallOfFame, process_journal_failures
+from evo_gambit.evolution.engine import (
+    StrategyCandidate,
+    HallOfFame,
+    process_journal_failures,
+)
 from evo_gambit.evolution.llm_operators import (
     LLMGeneticOperators,
     StrategyOutput,
@@ -115,8 +119,6 @@ class AutoresearchEngine:
         self.best_strategy: Optional[StrategyCandidate] = None
         self.max_concept_strikes = max_concept_strikes
         self.concept_failure_counts = {}
-
-
 
     async def search(
         self,
