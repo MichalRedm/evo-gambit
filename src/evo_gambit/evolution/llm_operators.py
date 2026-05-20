@@ -11,7 +11,16 @@ from evo_gambit.evolution.validator import StrategyValidator
 class StrategyOutput(BaseModel):
     """Structured output for a strategy generation."""
 
-    archetype_name: str = Field(description="Short name for the strategy archetype.")
+    archetype_name: str = Field(
+        description=(
+            "A short, descriptive name (2–5 words) that reflects the actual strategic behaviour "
+            "of this specific strategy — what it does, not what operator produced it. "
+            "Use Title Case with spaces (e.g. 'Greedy Resource Capture', "
+            "'Defensive Counter Play', 'Aggressive Tempo Rush'). "
+            "Do NOT use generic labels like 'Crossover Strategy', 'Mutated Strategy', "
+            "or 'Hybrid Play'."
+        )
+    )
     explanation: str = Field(description="Brief explanation of the strategy's logic.")
     code: str = Field(
         description="The raw Python code for the select_action function. No markdown blocks."
@@ -114,6 +123,23 @@ class LLMGeneticOperators:
         )
         return dropped_journal
 
+    @staticmethod
+    def _normalize_archetype_name(name: str) -> str:
+        """Normalizes an archetype name to Title Case with spaces.
+
+        Converts snake_case, camelCase, and any other formatting into clean
+        Title Case words separated by spaces (e.g. 'greedy_capture' -> 'Greedy Capture').
+        """
+        import re
+
+        # Replace underscores and hyphens with spaces
+        name = name.replace("_", " ").replace("-", " ")
+        # Insert spaces before uppercase letters in camelCase sequences
+        name = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name)
+        # Collapse multiple spaces
+        name = re.sub(r" +", " ", name).strip()
+        return name.title()
+
     async def _generate_and_validate_strategy(
         self,
         prompt: str,
@@ -180,8 +206,9 @@ class LLMGeneticOperators:
                 logger.debug(
                     f"Strategy candidate for archetype '{archetype}' passed all validation checks on attempt {attempt + 1}."
                 )
+                raw_name = result.archetype_name or archetype
                 return StrategyOutput(
-                    archetype_name=result.archetype_name or archetype,
+                    archetype_name=self._normalize_archetype_name(raw_name),
                     explanation=current_explanation,
                     code=cleaned_code,
                 )
@@ -210,7 +237,7 @@ class LLMGeneticOperators:
             response_model=ConceptList,
             system_prompt="You are a game theory expert.",
         )
-        return result.concepts[:n]
+        return [self._normalize_archetype_name(c) for c in result.concepts[:n]]
 
     async def initialize(self, archetype: str = "Balanced play") -> StrategyOutput:
         """Generates a new strategy from scratch based on a specific archetype."""

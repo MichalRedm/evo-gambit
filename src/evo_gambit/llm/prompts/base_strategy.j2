@@ -27,3 +27,9 @@ Your task is to implement the `select_action(observation, legal_actions, engine,
 - **Rule:** If any helper/score/accumulator variable can hold or accumulate float values, you MUST initialize it as a float (e.g., `score = 0.0` or `score: float = 0`).
 - **Helper Functions:** If you write any helper functions, make sure their accumulator and return types are fully consistent (e.g. initialize score accumulator as float if it adds/returns floats).
 
+### **Strategy Naming Rules (CRITICAL):**
+- The `archetype_name` field MUST be a short (2–5 words), descriptive name in **Title Case** that describes what the strategy actually *does* — its core tactical idea.
+- Examples of good names: `"Greedy Resource Capture"`, `"Defensive Counter Play"`, `"Aggressive Tempo Rush"`, `"Positional Domination"`, `"Adaptive Threat Response"`.
+- **NEVER** use generic operator labels such as: `"Crossover Strategy"`, `"Mutated Strategy"`, `"Hybrid Play"`, `"Autoresearch Candidate"`, `"Balanced Play"` (unless truly balanced play is the actual tactic).
+- The name must be unique enough to distinguish this strategy from others at a glance.
+
