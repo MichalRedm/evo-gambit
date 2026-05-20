@@ -278,7 +278,10 @@ class EvolutionEngine:
             self._initial_evaluated = True
 
         for g in range(gens):
-            if max_tokens is not None and global_usage_tracker.total_tokens >= max_tokens:
+            if (
+                max_tokens is not None
+                and global_usage_tracker.total_tokens >= max_tokens
+            ):
                 logger.info(
                     f"Token limit reached ({global_usage_tracker.total_tokens} >= {max_tokens}). "
                     f"Terminating evolutionary loop."

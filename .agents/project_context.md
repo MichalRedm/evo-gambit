@@ -1,7 +1,7 @@
 # Project Context - Evo-Gambit
 
 ## Current Goal
-Optimizing Evo-Gambit framework with modular evaluation strategies, centralized provider management, and improved observability via Loguru and type safety.
+Benchmarking Evo-Gambit's algorithms (Evolutionary and Autoresearch) under fair token-budget constraints, while maintaining modular observability.
 
 ## Implementation Details
 - **Architecture**: Modular Python library with abstraction layers for LLMs and Games.
@@ -33,6 +33,7 @@ Optimizing Evo-Gambit framework with modular evaluation strategies, centralized 
 - [x] Overhauled Evolutionary Engine by integrating a global ResearchJournal and game context into mutation/crossover prompts to match autoresearch performance.
 - [x] Redesigned the Evolutionary Engine with macro/micro mutations, concept synthesis crossover, and age-based survival to prevent syntactic local minima, achieving parity with the Autoresearch baseline.
 - [x] Refactored journal failure processing into a shared, robust top-level utility function `process_journal_failures` in `src/evo_gambit/evolution/engine.py`.
+- [x] Implemented token-budget early termination for `EvolutionEngine` and `AutoresearchEngine` via `--max-tokens` CLI flag, enabling fair benchmarking of both algorithms.
 - [ ] Implement persistent database for evolutionary history and strategy archiving.
 - [ ] Add support for multi-agent games and league-based evaluation.
 
@@ -42,6 +43,7 @@ Optimizing Evo-Gambit framework with modular evaluation strategies, centralized 
 - Anytime Strategy Robustness: Strategies must call `decision.update()` early to guarantee a move is stored before potential timeout.
 - Deterministic Evaluation: Use fixed "anchor" strategies and Elo ratings to provide a stable fitness landscape.
 - API Resilience: Automatic retry and backoff for LLM provider rate limits.
+- Token Budget Termination: Both `EvolutionEngine.evolve()` and `AutoresearchEngine.search()` accept `max_tokens: Optional[int]`. The check always runs at generation/iteration **boundaries** (never mid-operation). If `--gens` / `--iters` is omitted alongside `--max-tokens`, the CLI defaults to `100,000` iterations to be effectively unlimited by iteration count alone.
 
 ## Development Environment
 - **Virtual Environment**: Use the project-local `.venv` for all executions and dependency management.

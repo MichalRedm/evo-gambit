@@ -191,7 +191,10 @@ class AutoresearchEngine:
 
         # 4. Iterative Loop
         for i in range(iters):
-            if max_tokens is not None and global_usage_tracker.total_tokens >= max_tokens:
+            if (
+                max_tokens is not None
+                and global_usage_tracker.total_tokens >= max_tokens
+            ):
                 logger.info(
                     f"Token limit reached ({global_usage_tracker.total_tokens} >= {max_tokens}). "
                     f"Terminating autoresearch loop."

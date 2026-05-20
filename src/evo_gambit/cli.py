@@ -70,8 +70,12 @@ def run(
         "ollama/phi3", "--model", "-m", help="LiteLLM model identifier"
     ),
     pop_size: int = typer.Option(10, "--pop-size", "-p", help="Population size"),
-    gens: Optional[int] = typer.Option(None, "--gens", "-n", help="Number of generations"),
-    max_tokens: Optional[int] = typer.Option(None, "--max-tokens", help="Max tokens before termination"),
+    gens: Optional[int] = typer.Option(
+        None, "--gens", "-n", help="Number of generations"
+    ),
+    max_tokens: Optional[int] = typer.Option(
+        None, "--max-tokens", help="Max tokens before termination"
+    ),
     concurrency: int = typer.Option(
         5, "--concurrency", "-c", help="Max concurrent LLM requests"
     ),
@@ -259,7 +263,10 @@ async def async_run(
                 )
 
             # 7. Results
-            if max_tokens is not None and global_usage_tracker.total_tokens >= max_tokens:
+            if (
+                max_tokens is not None
+                and global_usage_tracker.total_tokens >= max_tokens
+            ):
                 console.print(
                     f"\n[yellow]Termination triggered: Token limit of {max_tokens:,} reached or exceeded "
                     f"(Used: {global_usage_tracker.total_tokens:,}).[/yellow]"
@@ -368,8 +375,12 @@ def autoresearch(
     model: str = typer.Option(
         "openai/gpt-oss-120b", "--model", "-m", help="LiteLLM model identifier"
     ),
-    iters: Optional[int] = typer.Option(None, "--iters", "-i", help="Number of search iterations"),
-    max_tokens: Optional[int] = typer.Option(None, "--max-tokens", help="Max tokens before termination"),
+    iters: Optional[int] = typer.Option(
+        None, "--iters", "-i", help="Number of search iterations"
+    ),
+    max_tokens: Optional[int] = typer.Option(
+        None, "--max-tokens", help="Max tokens before termination"
+    ),
     concurrency: int = typer.Option(
         5, "--concurrency", "-c", help="Max concurrent LLM requests"
     ),
@@ -530,7 +541,10 @@ async def async_autoresearch(
                 console.print(f"[green]Best strategy saved to {save_path}[/green]")
 
             # 7. Print Results
-            if max_tokens is not None and global_usage_tracker.total_tokens >= max_tokens:
+            if (
+                max_tokens is not None
+                and global_usage_tracker.total_tokens >= max_tokens
+            ):
                 console.print(
                     f"\n[yellow]Termination triggered: Token limit of {max_tokens:,} reached or exceeded "
                     f"(Used: {global_usage_tracker.total_tokens:,}).[/yellow]"
