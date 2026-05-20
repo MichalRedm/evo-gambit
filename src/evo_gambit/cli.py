@@ -103,6 +103,9 @@ def run(
     max_strikes: int = typer.Option(
         3, "--max-strikes", help="Max strikes before a failed hypothesis is blacklisted"
     ),
+    time_limit: float = typer.Option(
+        0.1, "--time-limit", help="Execution time limit per move in seconds"
+    ),
 ):
     """Run evolutionary strategy generation."""
     load_dotenv()
@@ -141,6 +144,7 @@ def run(
             save_hof,
             journal_dropout,
             max_strikes,
+            time_limit,
         )
     )
 
@@ -162,6 +166,7 @@ async def async_run(
     save_hof: bool,
     journal_dropout: float,
     max_strikes: int,
+    time_limit: float,
 ):
     if gens is None:
         gens = 5 if max_tokens is None else 100000
@@ -216,6 +221,7 @@ async def async_run(
                 game=game,
                 elo_k_factor=elo_k_factor,
                 anchor_elo=anchor_elo,
+                time_limit=time_limit,
             )
             engine = EvolutionEngine(
                 game=game,
@@ -300,6 +306,9 @@ def match(
     verbose: bool = typer.Option(
         False, "--verbose", "-v", help="Show full match output"
     ),
+    time_limit: float = typer.Option(
+        0.1, "--time-limit", help="Execution time limit per move in seconds"
+    ),
 ):
     """Run a match between two saved strategies."""
     if game_key not in GAMES:
@@ -315,7 +324,7 @@ def match(
 
     game_cls = GAMES[game_key]
     game = game_cls()
-    evaluator = StrategyEvaluator(game=game)
+    evaluator = StrategyEvaluator(game=game, time_limit=time_limit)
 
     s1_wins = 0
     s2_wins = 0
@@ -405,6 +414,9 @@ def autoresearch(
     max_strikes: int = typer.Option(
         3, "--max-strikes", help="Max strikes before a failed hypothesis is blacklisted"
     ),
+    time_limit: float = typer.Option(
+        0.1, "--time-limit", help="Execution time limit per move in seconds"
+    ),
 ):
     """Run baseline Autoresearch strategy discovery loop."""
     load_dotenv()
@@ -440,6 +452,7 @@ def autoresearch(
             save_best,
             journal_dropout,
             max_strikes,
+            time_limit,
         )
     )
 
@@ -458,6 +471,7 @@ async def async_autoresearch(
     save_best: bool,
     journal_dropout: float,
     max_strikes: int,
+    time_limit: float,
 ):
     if iters is None:
         iters = 10 if max_tokens is None else 100000
@@ -501,6 +515,7 @@ async def async_autoresearch(
                 game=game,
                 elo_k_factor=elo_k_factor,
                 anchor_elo=anchor_elo,
+                time_limit=time_limit,
             )
 
             # 4. Setup Engine

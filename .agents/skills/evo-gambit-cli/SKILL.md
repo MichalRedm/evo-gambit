@@ -47,6 +47,7 @@ evo-gambit run [OPTIONS]
 - `--save-dir` (TEXT): Directory to save evolved strategies (default: `evolved_strategies`).
 - `--save-best` / `--no-save-best`: Save the best strategy as JSON (default: `True`).
 - `--save-hof` / `--no-save-hof`: Save all strategies from the Hall of Fame (default: `False`).
+- `--time-limit` (FLOAT): Execution time limit per move in seconds (default: `0.1`).
 
 #### Example:
 To run a small evolution run on Rock-Paper-Scissors using a specific model:
@@ -79,6 +80,7 @@ evo-gambit autoresearch [OPTIONS]
 - `--hof-size` (INTEGER): Max Hall of Fame size (default: `20`).
 - `--save-dir` (TEXT): Directory to save evolved strategies (default: `evolved_strategies`).
 - `--save-best` / `--no-save-best`: Save the best strategy as JSON (default: `True`).
+- `--time-limit` (FLOAT): Execution time limit per move in seconds (default: `0.1`).
 
 #### Example:
 To run a baseline discovery loop on Tic-Tac-Toe:
@@ -105,6 +107,7 @@ evo-gambit match --s1 path/to/strat1.json --s2 path/to/strat2.json [OPTIONS]
 - `--game`, `-g` (TEXT): Game to play (default: `tictactoe`).
 - `--rounds`, `-r` (INTEGER): Number of rounds (default: `10`).
 - `--verbose`, `-v`: Show detailed score for each round.
+- `--time-limit` (FLOAT): Execution time limit per move in seconds (default: `0.1`).
 
 #### Example:
 ```bash
