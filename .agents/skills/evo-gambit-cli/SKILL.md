@@ -37,7 +37,8 @@ evo-gambit run [OPTIONS]
 - `--game`, `-g` (TEXT): The game key (default: `tictactoe`).
 - `--model`, `-m` (TEXT): The LiteLLM model identifier (default: `ollama/phi3`).
 - `--pop-size`, `-p` (INTEGER): Population size (default: `10`).
-- `--gens`, `-n` (INTEGER): Number of generations (default: `5`).
+- `--gens`, `-n` (INTEGER): Number of generations (default: `5`; defaults to `100,000` when `--max-tokens` is set and `--gens` is omitted).
+- `--max-tokens` (INTEGER): **Token-budget termination limit.** The run will stop cleanly at the next generation boundary once total tokens consumed reaches this value. Useful for benchmarking under a fixed token budget. Compatible with `--gens`; the run terminates at whichever limit is reached first.
 - `--concurrency`, `-c` (INTEGER): Max concurrent LLM requests (default: `5`).
 - `--delay`, `-d` (FLOAT): Delay between requests in seconds (default: `0.0`).
 - `--elo-k` (FLOAT): Elo K-factor (default: `32.0`).
@@ -53,6 +54,12 @@ To run a small evolution run on Rock-Paper-Scissors using a specific model:
 evo-gambit run --game rps --pop-size 4 --gens 2 --model groq/llama-3.3-70b-versatile
 ```
 
+#### Example – Token Budget:
+To benchmark evolution under a 10,000-token budget (runs indefinitely by iteration, stops when budget is exhausted):
+```bash
+evo-gambit run --game rps --pop-size 4 --max-tokens 10000 --model groq/llama-3.3-70b-versatile
+```
+
 ### 4. Run Autoresearch Discovery Loop
 Start a loop-based strategy discovery baseline using reflective memory and playoff tournaments.
 
@@ -63,7 +70,8 @@ evo-gambit autoresearch [OPTIONS]
 #### Options:
 - `--game`, `-g` (TEXT): The game key (default: `tictactoe`).
 - `--model`, `-m` (TEXT): The LiteLLM model identifier (default: `openai/gpt-oss-120b`).
-- `--iters`, `-i` (INTEGER): Number of search iterations (default: `10`).
+- `--iters`, `-i` (INTEGER): Number of search iterations (default: `10`; defaults to `100,000` when `--max-tokens` is set and `--iters` is omitted).
+- `--max-tokens` (INTEGER): **Token-budget termination limit.** The run will stop cleanly at the next iteration boundary once total tokens consumed reaches this value. Useful for benchmarking under a fixed token budget. Compatible with `--iters`; the run terminates at whichever limit is reached first.
 - `--concurrency`, `-c` (INTEGER): Max concurrent LLM requests (default: `5`).
 - `--delay`, `-d` (FLOAT): Delay between requests in seconds (default: `2.0` to avoid rate limits).
 - `--elo-k` (FLOAT): Elo K-factor (default: `32.0`).
@@ -76,6 +84,12 @@ evo-gambit autoresearch [OPTIONS]
 To run a baseline discovery loop on Tic-Tac-Toe:
 ```bash
 evo-gambit autoresearch --game tictactoe --iters 5 --model groq/llama-3.3-70b-versatile --delay 2.0
+```
+
+#### Example – Token Budget:
+To benchmark autoresearch under a 10,000-token budget:
+```bash
+evo-gambit autoresearch --game tictactoe --max-tokens 10000 --model groq/llama-3.3-70b-versatile --delay 2.0
 ```
 
 ### 5. Conduct Strategy Match
@@ -96,6 +110,29 @@ evo-gambit match --s1 path/to/strat1.json --s2 path/to/strat2.json [OPTIONS]
 ```bash
 evo-gambit match --s1 evolved_strategies/rps/autoresearch_best.json --s2 evolved_strategies/rps/random.json --game rps --rounds 100
 ```
+
+---
+
+## Token Budget Benchmarking
+
+The `--max-tokens` flag is the recommended way to run **fair, apples-to-apples benchmarks** between the `run` (evolutionary) and `autoresearch` algorithms. Both algorithms share the same global `LLMUsageTracker` singleton, which counts all prompt and completion tokens consumed in the session.
+
+Key behaviours:
+- Termination is checked at **generation/iteration boundaries only** — the algorithm always finishes its current unit of work cleanly before stopping.
+- The token budget is checked against `global_usage_tracker.total_tokens` (prompt + completion, including cache replays).
+- A yellow warning is printed to the console when the run stops due to the token limit.
+- When `--max-tokens` is set but `--gens`/`--iters` is not, the iteration cap is automatically set to `100,000` so the token limit is the effective stopping criterion.
+
+### Typical Benchmarking Workflow:
+```bash
+# Run evolutionary algorithm with a 50,000-token budget
+evo-gambit run --game tictactoe --max-tokens 50000 --model groq/llama-3.3-70b-versatile --pop-size 6
+
+# Run autoresearch with the same budget and model
+evo-gambit autoresearch --game tictactoe --max-tokens 50000 --model groq/llama-3.3-70b-versatile --delay 2.0
+```
+
+Then use `evo-gambit match` to compare the best strategies from both runs head-to-head.
 
 ---
 
