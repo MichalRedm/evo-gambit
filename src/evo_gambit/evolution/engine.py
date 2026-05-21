@@ -349,6 +349,20 @@ class EvolutionEngine:
                 self.evaluate_individual(ind)
             self._initial_evaluated = True
 
+        # Sort population to establish accurate Elo-based ranks and tiers
+        self.population.sort(key=lambda x: x.fitness.values[0], reverse=True)
+        pop_elos = [ind.fitness.values[0] for ind in self.population]
+        
+        # Calculate Elo thresholds safely
+        if pop_elos:
+            top_tier_idx = max(0, int(len(pop_elos) * 0.3) - 1)
+            top_tier_threshold = pop_elos[top_tier_idx]
+            median_idx = len(pop_elos) // 2
+            median_elo = pop_elos[median_idx]
+        else:
+            top_tier_threshold = 1200.0
+            median_elo = 1200.0
+
         offspring_seeds = self._tournament_selection(self.population)
         new_population_tasks = []
 
@@ -383,12 +397,17 @@ class EvolutionEngine:
 
                     async def mut(a: StrategyCandidate) -> StrategyCandidate:
                         try:
-                            mutation_type = "micro"
-                            if (
-                                a.age > 0
-                                and (gen_idx - a.last_improved_generation) >= 2
-                            ):
+                            # Segment parents into Elo tiers and check stagnation
+                            is_low_elo = a.fitness.values[0] < median_elo
+                            is_high_elo = a.fitness.values[0] >= top_tier_threshold
+                            is_stagnant = (gen_idx - a.generation) >= 2
+
+                            if is_high_elo:
+                                mutation_type = "micro"
+                            elif is_low_elo or is_stagnant:
                                 mutation_type = "macro"
+                            else:
+                                mutation_type = "micro"
 
                             res = await self.operators.mutate(
                                 a, journal=self.journal, mutation_type=mutation_type
@@ -410,9 +429,17 @@ class EvolutionEngine:
 
                 async def mut(a: StrategyCandidate) -> StrategyCandidate:
                     try:
-                        mutation_type = "micro"
-                        if a.age > 0 and (gen_idx - a.last_improved_generation) >= 2:
+                        # Segment parents into Elo tiers and check stagnation
+                        is_low_elo = a.fitness.values[0] < median_elo
+                        is_high_elo = a.fitness.values[0] >= top_tier_threshold
+                        is_stagnant = (gen_idx - a.generation) >= 2
+
+                        if is_high_elo:
+                            mutation_type = "micro"
+                        elif is_low_elo or is_stagnant:
                             mutation_type = "macro"
+                        else:
+                            mutation_type = "micro"
 
                         res = await self.operators.mutate(
                             a, journal=self.journal, mutation_type=mutation_type
