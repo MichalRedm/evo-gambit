@@ -68,8 +68,8 @@ All generated strategy code undergoes a rigorous validation process prior to com
 ## 7. LLM-EA Operators & Survival Mechanics
 To overcome LLM syntax anchoring and prevent convergence to greedy local minima, the Evolutionary Engine employs advanced genetic operators and custom survival mechanics:
 1. **Macro vs. Micro Mutations**:
-   - **Micro Mutations** (`mutate.j2`): Fine-tunes active, high-performing strategies by introducing minor stylistic or parameter adjustments.
-   - **Macro Mutations** (`mutate.j2`): Triggered when a candidate has stagnated (failed to improve its Elo for 2 consecutive generations). Instructs the LLM to perform deep architectural refactoring and invent novel paradigms (e.g., transitioning from static weights to dynamic lookahead simulation).
+   - **Micro Mutations** (`mutate.j2`): Fine-tunes active, top-performing strategies (top 30% of the population's Elo) by introducing minor stylistic or parameter adjustments.
+   - **Macro Mutations** (`mutate.j2`): Triggered for low-performing strategies (bottom 50% Elo) or when a candidate's code is stagnant (has existed for 2 or more generations without code modification: `gen_idx - a.generation >= 2`). Instructs the LLM to perform deep architectural refactoring and invent novel paradigms (e.g., transitioning from static weights to dynamic lookahead simulation).
 2. **Concept Synthesis Crossover** (`crossover.j2`):
    - Overhauls classical line-by-line crossover by enforcing *Concept Synthesis*. The LLM is instructed to identify and merge the core structural ideas and logic of two parent strategies, synthesizing a brand new, clean-room program from scratch.
 3. **Age-Based Survival & Grace Periods**:
