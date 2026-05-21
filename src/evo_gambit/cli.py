@@ -196,6 +196,7 @@ async def async_run(
                 game_context=game.get_rules(),
                 game=game,
                 journal_dropout_rate=journal_dropout,
+                time_limit=time_limit,
             )
 
             # 3. Initial Population (LLM-based with dynamic concepts)
@@ -508,6 +509,7 @@ async def async_autoresearch(
                 game_context=game.get_rules(),
                 game=game,
                 journal_dropout_rate=journal_dropout,
+                time_limit=time_limit,
             )
 
             # 3. Setup Evaluator

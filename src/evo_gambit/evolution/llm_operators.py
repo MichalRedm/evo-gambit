@@ -75,12 +75,13 @@ class LLMGeneticOperators:
         game_context: str = "",
         game: Any = None,
         journal_dropout_rate: float = 0.3,
+        time_limit: float = 0.5,
     ):
         self.llm = llm  # This is the LiteLLM provider instance
         self.game_context = game_context
         self.game = game
         self.journal_dropout_rate = journal_dropout_rate
-        self.validator = StrategyValidator(game=game)
+        self.validator = StrategyValidator(game=game, time_limit=time_limit)
 
         # Setup Jinja2 environment
         template_dir = os.path.join(os.path.dirname(__file__), "..", "llm", "prompts")
@@ -179,6 +180,7 @@ class LLMGeneticOperators:
                         explanation=current_explanation,
                         code=current_code,
                         errors="\n".join(errors),
+                        time_limit=self.validator.time_limit,
                     )
                     result = await self.llm.generate_structured(
                         prompt=correct_prompt,
@@ -242,7 +244,11 @@ class LLMGeneticOperators:
     async def initialize(self, archetype: str = "Balanced play") -> StrategyOutput:
         """Generates a new strategy from scratch based on a specific archetype."""
         template = self.jinja_env.get_template("initialize.j2")
-        prompt = template.render(archetype=archetype, game_context=self.game_context)
+        prompt = template.render(
+            archetype=archetype,
+            game_context=self.game_context,
+            time_limit=self.validator.time_limit,
+        )
 
         result = await self._generate_and_validate_strategy(
             prompt=prompt,
@@ -271,6 +277,7 @@ class LLMGeneticOperators:
             elo2=ind2.fitness.values[0] if ind2.fitness.valid else 0.0,
             game_context=self.game_context,
             journal=self._apply_journal_dropout(journal),
+            time_limit=self.validator.time_limit,
         )
 
         result = await self._generate_and_validate_strategy(
@@ -300,6 +307,7 @@ class LLMGeneticOperators:
             game_context=self.game_context,
             journal=self._apply_journal_dropout(journal),
             mutation_type=mutation_type,
+            time_limit=self.validator.time_limit,
         )
 
         result = await self._generate_and_validate_strategy(

@@ -195,3 +195,43 @@ async def test_operator_self_correction_retry():
     assert "decision.update" in result.code
     # generate_structured should have been called twice
     assert mock_llm.generate_structured.call_count == 2
+
+
+def test_dry_run_anytime_strategy_success():
+    game = TicTacToeGame()
+    # Use a tiny time limit to trigger timeout quickly
+    validator = StrategyValidator(game=game, time_limit=0.01)
+
+    # Strategy that registers a move immediately, then loops to exceed time limit
+    anytime_code = """
+def select_action(observation, legal_actions, engine, decision, memory):
+    import time
+    decision.update(legal_actions[0])
+    start = time.time()
+    while time.time() - start < 0.1:
+        pass
+"""
+    # This should pass without raising StrategyValidationError
+    # because decision.update() was called!
+    validator.dry_run(anytime_code)
+
+
+def test_dry_run_anytime_strategy_failure_no_update():
+    game = TicTacToeGame()
+    # Use a tiny time limit to trigger timeout quickly
+    validator = StrategyValidator(game=game, time_limit=0.01)
+
+    # Strategy that loops to exceed time limit without registering any move
+    buggy_code = """
+def select_action(observation, legal_actions, engine, decision, memory):
+    import time
+    start = time.time()
+    while time.time() - start < 0.1:
+        pass
+"""
+    # This should raise StrategyValidationError since decision.update was never called
+    with pytest.raises(StrategyValidationError) as exc:
+        validator.dry_run(buggy_code)
+    assert "Performance Error" in str(exc.value)
+    assert "took too long to select an action" in str(exc.value)
+

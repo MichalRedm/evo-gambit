@@ -62,6 +62,10 @@ class ValidationDecision(Decision):
     attempts to register an illegal move.
     """
 
+    def __init__(self, legal_actions: List[Any]):
+        super().__init__(legal_actions)
+        self.updated_at_least_once = False
+
     def update(self, move: Any) -> bool:
         if move not in self.legal_actions:
             raise StrategyValidationError(
@@ -69,6 +73,7 @@ class ValidationDecision(Decision):
                 f"Selected move: {move}\n"
                 f"Legal actions: {self.legal_actions}"
             )
+        self.updated_at_least_once = True
         return super().update(move)
 
 
@@ -79,8 +84,9 @@ class StrategyValidator:
     mypy static type checking (with TypedDict models), and multi-state dry-run checks.
     """
 
-    def __init__(self, game: Any = None):
+    def __init__(self, game: Any = None, time_limit: float = 0.5):
         self.game = game
+        self.time_limit = time_limit
         self.game_key = self._detect_game_key()
 
         # Security Whitelists
@@ -463,13 +469,20 @@ class GameProxy:
                 self.execute_with_timeout(
                     select_action_fn,
                     (obs, moves, game_proxy, decision, memory),
-                    0.5,  # Cap dry-run selection at 0.5 seconds
+                    self.time_limit,  # Cap dry-run selection at self.time_limit seconds
                 )
             except StrategyTimeout:
-                raise StrategyValidationError(
-                    f"Performance Error on state {idx + 1}: The strategy took too long to select an action (>0.5s).\n"
-                    f"Please optimize your search depth or lookahead (e.g. reduce minimax depth or add early exits)."
-                )
+                if getattr(decision, "updated_at_least_once", False):
+                    logger.info(
+                        f"Dry-run for anytime strategy on state {idx + 1} timed out (>{self.time_limit}s), "
+                        f"but successfully updated decision to '{decision.get()}' before timeout. Accepting."
+                    )
+                else:
+                    raise StrategyValidationError(
+                        f"Performance Error on state {idx + 1}: The strategy took too long to select an action (>{self.time_limit}s) "
+                        f"without calling decision.update().\n"
+                        f"Please ensure you call decision.update() early/iteratively with your best guess, or optimize your lookahead."
+                    )
             except StrategyValidationError:
                 raise
             except Exception as e:

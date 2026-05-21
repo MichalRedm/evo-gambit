@@ -52,6 +52,7 @@ class LLMAutoresearchOperators(LLMGeneticOperators):
             game_context=self.game_context,
             journal=self._apply_journal_dropout(journal),
             best_strategy=best_strategy,
+            time_limit=self.validator.time_limit,
         )
 
         # Use the first next idea as the target archetype/name, fallback to generic
