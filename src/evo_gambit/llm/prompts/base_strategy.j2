@@ -8,7 +8,12 @@ Your task is to implement the `select_action(observation, legal_actions, engine,
 ### Arguments:
 - `observation` (dict): The current state of the game visible to you (see "Game Context" for structure).
 - `legal_actions` (list): A list of valid moves you can take right now.
-- `engine` (Any): The game engine. You can use `engine.simulate(state, action)` to predict future states.
+- `engine` (Any): The simulator proxy/game engine enabling forward-looking lookahead and state transitions. You can use it to simulate candidate move sequences. It provides the following methods:
+    - `engine.get_legal_actions(state: dict) -> list`: Returns the list of legal moves available in the given state.
+    - `engine.apply_action(state: dict, action: Any) -> dict`: Simulates executing the given action on the provided state and returns a brand-new state dictionary representation. (Has no side effects on the original state dictionary).
+    - `engine.is_terminal(state: dict) -> bool`: Returns `True` if the game has ended in the given state, `False` otherwise.
+    - `engine.get_reward(state: dict, player_id: int) -> float`: Returns the utility score/reward of the given state for the specified player (`1.0` for a win, `-1.0` for a loss, `0.0` otherwise).
+    - *Note on State Formats*: All of these methods are fully compatible with state representations in the exact same format as the initial `observation` dictionary, or the child state dictionaries returned by `engine.apply_action()`.
 - `decision` (Decision): A stateful object used to store your chosen move.
     - **CRITICAL**: Use `decision.update(move)` to set your move.
     - **DO NOT** use `decision.current`, `decision.set()`, or other nonexistent methods.
@@ -18,6 +23,9 @@ Your task is to implement the `select_action(observation, legal_actions, engine,
 ### Implementation Requirements:
 - The `decision` object is PRE-INITIALIZED with a random valid move.
 - You MUST call `decision.update(move)` at least once to refine your strategy.
+- **Forward Lookahead and Heuristics (CRITICAL)**: A high-performance strategy can achieve massive Elo gains by performing forward-looking search, planning, or move simulation.
+    - You are strongly encouraged to use the `engine` to simulate candidate moves and their outcomes.
+    - **Do Not Discard Heuristics**: Search-based planning (e.g., evaluating move sequences one or more steps ahead) should always be paired with strong heuristic evaluations. Use smart board-evaluation heuristics to score non-terminal states at the leaf nodes or depth limits of your search, and then propagate those scores up to decide the best move. Combining depth search with powerful positional heuristics creates the most robust and adaptive strategies.
 - You must provide ONLY the code for the function.
 - Do NOT include markdown code blocks (```python ... ```) in your code field, just the raw Python code.
 - Use standard Python 3.10+ features and libraries (e.g., `random`, `math`).
