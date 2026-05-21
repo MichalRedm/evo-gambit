@@ -352,7 +352,7 @@ class EvolutionEngine:
         # Sort population to establish accurate Elo-based ranks and tiers
         self.population.sort(key=lambda x: x.fitness.values[0], reverse=True)
         pop_elos = [ind.fitness.values[0] for ind in self.population]
-        
+
         # Calculate Elo thresholds safely
         if pop_elos:
             top_tier_idx = max(0, int(len(pop_elos) * 0.3) - 1)

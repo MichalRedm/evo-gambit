@@ -37,16 +37,36 @@ async def test_mutation_selection_tiers_and_stagnation():
     # 1 (generation 1, at gen 2 is NOT stagnant: 2 - 1 = 1 < 2)
 
     population = [
-        StrategyCandidate("code0", archetype="A", generation=0),  # 0: Elo 1500, stagnant, but top 30% -> micro
-        StrategyCandidate("code1", archetype="B", generation=0),  # 1: Elo 1400, stagnant, but top 30% -> micro
-        StrategyCandidate("code2", archetype="C", generation=0),  # 2: Elo 1300, stagnant, but top 30% -> micro
-        StrategyCandidate("code3", archetype="D", generation=0),  # 3: Elo 1250, stagnant -> macro
-        StrategyCandidate("code4", archetype="E", generation=1),  # 4: Elo 1200, not stagnant, middle -> micro
-        StrategyCandidate("code5", archetype="F", generation=1),  # 5: Elo 1150, not stagnant, middle -> micro
-        StrategyCandidate("code6", archetype="G", generation=1),  # 6: Elo 1100, not stagnant, bottom 50% -> macro
-        StrategyCandidate("code7", archetype="H", generation=1),  # 7: Elo 1050, not stagnant, bottom 50% -> macro
-        StrategyCandidate("code8", archetype="I", generation=1),  # 8: Elo 1000, not stagnant, bottom 50% -> macro
-        StrategyCandidate("code9", archetype="J", generation=1),  # 9: Elo 900, not stagnant, bottom 50% -> macro
+        StrategyCandidate(
+            "code0", archetype="A", generation=0
+        ),  # 0: Elo 1500, stagnant, but top 30% -> micro
+        StrategyCandidate(
+            "code1", archetype="B", generation=0
+        ),  # 1: Elo 1400, stagnant, but top 30% -> micro
+        StrategyCandidate(
+            "code2", archetype="C", generation=0
+        ),  # 2: Elo 1300, stagnant, but top 30% -> micro
+        StrategyCandidate(
+            "code3", archetype="D", generation=0
+        ),  # 3: Elo 1250, stagnant -> macro
+        StrategyCandidate(
+            "code4", archetype="E", generation=1
+        ),  # 4: Elo 1200, not stagnant, middle -> micro
+        StrategyCandidate(
+            "code5", archetype="F", generation=1
+        ),  # 5: Elo 1150, not stagnant, middle -> micro
+        StrategyCandidate(
+            "code6", archetype="G", generation=1
+        ),  # 6: Elo 1100, not stagnant, bottom 50% -> macro
+        StrategyCandidate(
+            "code7", archetype="H", generation=1
+        ),  # 7: Elo 1050, not stagnant, bottom 50% -> macro
+        StrategyCandidate(
+            "code8", archetype="I", generation=1
+        ),  # 8: Elo 1000, not stagnant, bottom 50% -> macro
+        StrategyCandidate(
+            "code9", archetype="J", generation=1
+        ),  # 9: Elo 900, not stagnant, bottom 50% -> macro
     ]
 
     elos = [
@@ -95,13 +115,9 @@ async def test_mutation_selection_tiers_and_stagnation():
 
             # Verify tiers
             if elo >= 1300.0:  # Top 30%
-                assert mut_type == "micro", (
-                    f"Expected micro for top tier Elo {elo}"
-                )
+                assert mut_type == "micro", f"Expected micro for top tier Elo {elo}"
             elif elo < 1150.0:  # Bottom 50%
-                assert mut_type == "macro", (
-                    f"Expected macro for bottom tier Elo {elo}"
-                )
+                assert mut_type == "macro", f"Expected macro for bottom tier Elo {elo}"
             elif stagnant:  # Middle tier but stagnant
                 assert mut_type == "macro", (
                     f"Expected macro for stagnant parent Elo {elo}"
