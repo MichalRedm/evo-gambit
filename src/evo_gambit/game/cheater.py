@@ -55,6 +55,43 @@ class CheaterGame(BaseGame):
         )
 
     def get_legal_actions(self, state: CheaterState) -> List[Dict[str, Any]]:
+        if isinstance(state, dict):
+            if state.get("winner") is not None:
+                return []
+
+            if state.get("pending_check", False):
+                return [
+                    {"type": "respond", "check": True},
+                    {"type": "respond", "check": False},
+                ]
+
+            player_id = state["current_player"]
+            hand = state["hands"][player_id]
+
+            actions = []
+            actions.append({"type": "draw"})
+
+            last_decl = state.get("last_declaration")
+            min_val = last_decl[0] if last_decl else 0
+            possible_decl_values = range(max(9, min_val), 15)
+
+            for true_card in hand:
+                true_card_tuple = tuple(true_card)
+                if len(hand) == 1 and true_card_tuple[0] < min_val:
+                    continue
+
+                for decl_val in possible_decl_values:
+                    for decl_color in range(4):
+                        actions.append(
+                            {
+                                "type": "put",
+                                "card": true_card_tuple,
+                                "declaration": (decl_val, decl_color),
+                            }
+                        )
+
+            return actions
+
         if state.winner is not None:
             return []
 
@@ -102,6 +139,104 @@ class CheaterGame(BaseGame):
         return actions
 
     def apply_action(self, state: CheaterState, action: Dict[str, Any]) -> CheaterState:
+        if isinstance(state, dict):
+            # Fast dict copying with card tuple normalization
+            new_hands = [[tuple(c) for c in h] for h in state["hands"]]
+            new_pile = [tuple(c) for c in state["pile"]]
+            new_history = list(state.get("history", []))
+            new_history.append(action)
+            new_turn = state.get("turn", 0) + 1
+
+            new_state = {
+                "hands": new_hands,
+                "pile": new_pile,
+                "last_declaration": tuple(state["last_declaration"]) if state.get("last_declaration") else None,
+                "current_player": state["current_player"],
+                "pending_check": state.get("pending_check", False),
+                "winner": state.get("winner", None),
+                "last_move_player": state.get("last_move_player", None),
+                "last_true_card": tuple(state["last_true_card"]) if state.get("last_true_card") else None,
+                "turn": new_turn,
+                "history": new_history,
+                "metadata": state.get("metadata", {}),
+            }
+
+            if action["type"] == "draw":
+                # Player draws top 3 cards from pile
+                to_take = new_state["pile"][-3:]
+                # reverse because they are taken from top
+                to_take.reverse()
+
+                # Remove from pile
+                new_state["pile"] = new_state["pile"][:-3]
+
+                # Add to hand
+                new_state["hands"][state["current_player"]].extend(to_take)
+                new_state["hands"][state["current_player"]].sort()
+
+                # Reset declaration
+                new_state["last_declaration"] = None
+                new_state["pending_check"] = False
+
+                # Switch turn
+                new_state["current_player"] = 1 - state["current_player"]
+
+            elif action["type"] == "put":
+                true_card = tuple(action["card"])
+                decl_card = tuple(action["declaration"])
+
+                # Remove from hand
+                new_state["hands"][state["current_player"]].remove(true_card)
+
+                # Add to pile
+                new_state["pile"].append(true_card)
+
+                # Update declaration
+                new_state["last_declaration"] = decl_card
+                new_state["last_true_card"] = true_card
+                new_state["last_move_player"] = state["current_player"]
+
+                # Move to check phase - the OTHER player responds
+                new_state["pending_check"] = True
+                new_state["current_player"] = 1 - state["current_player"]
+
+            elif action["type"] == "respond":
+                check = action["check"]
+                player_id = state["current_player"]  # The one checking
+                last_player = state["last_move_player"]
+
+                if check:
+                    # Resolve check
+                    last_true_card = tuple(state["last_true_card"]) if state.get("last_true_card") else None
+                    last_declaration = tuple(state["last_declaration"]) if state.get("last_declaration") else None
+                    is_cheat = last_true_card != last_declaration
+                    to_take = new_state["pile"][-3:]
+                    to_take.reverse()
+                    new_state["pile"] = new_state["pile"][:-3]
+
+                    if is_cheat:
+                        # Cheater takes cards
+                        new_state["hands"][last_player].extend(to_take)
+                        new_state["hands"][last_player].sort()
+                    else:
+                        # Checker takes cards
+                        new_state["hands"][player_id].extend(to_take)
+                        new_state["hands"][player_id].sort()
+
+                    # Reset declaration after check
+                    new_state["last_declaration"] = None
+
+                # After response (whether checked or not), check if someone won
+                if len(new_state["hands"][last_player]) == 0:
+                    new_state["winner"] = last_player
+                elif len(new_state["hands"][player_id]) == 0:
+                    new_state["winner"] = player_id
+
+                # Turn moves to the one who responded
+                new_state["pending_check"] = False
+
+            return new_state  # type: ignore
+
         new_state = state.model_copy(deep=True)
         new_state.history.append(action)
         new_state.turn += 1
@@ -182,9 +317,17 @@ class CheaterGame(BaseGame):
         return new_state
 
     def is_terminal(self, state: CheaterState) -> bool:
+        if isinstance(state, dict):
+            return state.get("winner") is not None
         return state.winner is not None
 
     def get_reward(self, state: CheaterState, player_id: int) -> float:
+        if isinstance(state, dict):
+            winner = state.get("winner")
+            if winner is None:
+                return 0.0
+            return 1.0 if winner == player_id else -1.0
+
         if state.winner is None:
             return 0.0
         return 1.0 if state.winner == player_id else -1.0

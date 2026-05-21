@@ -29,6 +29,7 @@ class GameProxy:
     """
     A safe, localized proxy for the game engine used during dry-run validation.
     Mirrors the real GameProxy inside evaluator.py.
+    Optimized for dictionary-based zero-overhead fast paths.
     """
 
     def __init__(self, game: Any):
@@ -40,16 +41,39 @@ class GameProxy:
         return state
 
     def get_legal_actions(self, state: Any) -> List[Any]:
+        if isinstance(state, dict):
+            try:
+                return self.game.get_legal_actions(state)
+            except Exception:
+                pass
         return self.game.get_legal_actions(self._ensure_obj(state))
 
     def apply_action(self, state: Any, action: Any) -> Dict[str, Any]:
+        if isinstance(state, dict):
+            try:
+                new_state = self.game.apply_action(state, action)
+                if isinstance(new_state, dict):
+                    return new_state
+                return new_state.model_dump()
+            except Exception:
+                pass
         new_state = self.game.apply_action(self._ensure_obj(state), action)
         return new_state.model_dump()
 
     def is_terminal(self, state: Any) -> bool:
+        if isinstance(state, dict):
+            try:
+                return self.game.is_terminal(state)
+            except Exception:
+                pass
         return self.game.is_terminal(self._ensure_obj(state))
 
     def get_reward(self, state: Any, player_id: int) -> float:
+        if isinstance(state, dict):
+            try:
+                return self.game.get_reward(state, player_id)
+            except Exception:
+                pass
         return self.game.get_reward(self._ensure_obj(state), player_id)
 
     def __getattr__(self, name: str) -> Any:

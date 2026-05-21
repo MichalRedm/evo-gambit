@@ -32,12 +32,51 @@ class TicTacToeGame(BaseGame):
 
     def get_legal_actions(self, state: TicTacToeState) -> List[int]:
         """Return a list of valid actions for the current state."""
+        if isinstance(state, dict):
+            if state.get("winner") is not None:
+                return []
+            return [i for i, cell in enumerate(state["board"]) if cell is None]
+
         if state.winner is not None:
             return []
         return [i for i, cell in enumerate(state.board) if cell is None]
 
     def apply_action(self, state: TicTacToeState, action: int) -> TicTacToeState:
         """Apply an action to the state and return the resulting state."""
+        if isinstance(state, dict):
+            board = state["board"]
+            if action < 0 or action >= 81 or board[action] is not None:
+                raise ValueError(
+                    f"Invalid action: {action}. Must be an empty cell index (0-80)."
+                )
+
+            new_board = list(board)
+            symbol = "X" if state["current_player"] == 0 else "O"
+            new_board[action] = symbol
+
+            new_history = list(state.get("history", []))
+            new_history.append(action)
+
+            new_turn = state.get("turn", 0) + 1
+
+            new_state = {
+                "board": new_board,
+                "current_player": state["current_player"],
+                "winner": state.get("winner"),
+                "turn": new_turn,
+                "history": new_history,
+                "metadata": state.get("metadata", {}),
+            }
+
+            if self._check_win_localized(new_board, symbol, action):
+                new_state["winner"] = state["current_player"]
+            elif None not in new_board:
+                new_state["winner"] = -1  # Tie
+            else:
+                new_state["current_player"] = 1 - state["current_player"]
+
+            return new_state  # type: ignore
+
         if action < 0 or action >= 81 or state.board[action] is not None:
             raise ValueError(
                 f"Invalid action: {action}. Must be an empty cell index (0-80)."
@@ -51,7 +90,7 @@ class TicTacToeGame(BaseGame):
         new_state.turn += 1
 
         # Check for win or draw
-        if self._check_win(new_state.board, symbol):
+        if self._check_win_localized(new_state.board, symbol, action):
             new_state.winner = state.current_player
         elif None not in new_state.board:
             new_state.winner = -1  # Tie
@@ -62,10 +101,20 @@ class TicTacToeGame(BaseGame):
 
     def is_terminal(self, state: TicTacToeState) -> bool:
         """Return True if the game has ended."""
+        if isinstance(state, dict):
+            return state.get("winner") is not None
         return state.winner is not None
 
     def get_reward(self, state: TicTacToeState, player_id: int) -> float:
         """Return the reward for a specific player in the given state."""
+        if isinstance(state, dict):
+            winner = state.get("winner")
+            if winner is None:
+                return 0.0
+            if winner == -1:
+                return 0.0
+            return 1.0 if winner == player_id else -1.0
+
         if state.winner is None:
             return 0.0
         if state.winner == -1:
@@ -121,6 +170,38 @@ class TicTacToeGame(BaseGame):
                 res.append(f"GAME OVER: P{state.winner} WINS!")
 
         return "\n".join(res)
+
+    def _check_win_localized(self, board: List[Optional[str]], symbol: str, action: int) -> bool:
+        size = 9
+        win_len = 5
+        r, c = divmod(action, size)
+        
+        # Directions: (dr, dc)
+        directions = [(0, 1), (1, 0), (1, 1), (1, -1)]
+        
+        for dr, dc in directions:
+            count = 1
+            
+            # Positive step
+            for step in range(1, win_len):
+                nr, nc = r + dr * step, c + dc * step
+                if 0 <= nr < size and 0 <= nc < size and board[nr * size + nc] == symbol:
+                    count += 1
+                else:
+                    break
+                    
+            # Negative step
+            for step in range(1, win_len):
+                nr, nc = r - dr * step, c - dc * step
+                if 0 <= nr < size and 0 <= nc < size and board[nr * size + nc] == symbol:
+                    count += 1
+                else:
+                    break
+                    
+            if count >= win_len:
+                return True
+                
+        return False
 
     def _check_win(self, board: List[Optional[str]], symbol: str) -> bool:
         size = 9
