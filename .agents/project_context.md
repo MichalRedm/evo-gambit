@@ -34,6 +34,8 @@ Benchmarking Evo-Gambit's algorithms (Evolutionary and Autoresearch) under fair 
 - [x] Redesigned the Evolutionary Engine with macro/micro mutations, concept synthesis crossover, and age-based survival to prevent syntactic local minima, achieving parity with the Autoresearch baseline.
 - [x] Refactored journal failure processing into a shared, robust top-level utility function `process_journal_failures` in `src/evo_gambit/evolution/engine.py`.
 - [x] Implemented token-budget early termination for `EvolutionEngine` and `AutoresearchEngine` via `--max-tokens` CLI flag, enabling fair benchmarking of both algorithms.
+- [x] Refactored evolutionary engine mutation selection using Elo-tiers and birth-age stagnation to fix parent stagnation and enable macro-mutations.
+- [x] Documented GameProxy's full lookahead/simulation API in strategy templates, guiding LLM strategy generation to utilize forward-looking search combined with heuristics.
 - [ ] Implement persistent database for evolutionary history and strategy archiving.
 - [ ] Add support for multi-agent games and league-based evaluation.
 
