@@ -125,17 +125,22 @@ class AutoresearchEngine:
     async def search(
         self,
         iters: int,
-        progress: Optional[Any] = None,
+        progress_callback: Optional[Any] = None,
+        candidate_callback: Optional[Any] = None,
         max_tokens: Optional[int] = None,
     ) -> StrategyCandidate:
-        """
-        Runs the Autoresearch loop for a specified number of iterations.
+        """Runs the Autoresearch loop for a specified number of iterations.
+
+        Brainstorms initial hypotheses, initializes seed, evaluates it, and performs
+        iterative strategy generation, reflection, and updates.
         """
         # 1. Initialize research journal with brainstormed ideas
         self.journal = await self.operators.brainstorm_initial_journal()
         logger.info(
             f"Initial hypotheses brainstormed: {self.journal.next_ideas_to_try}"
         )
+        if progress_callback:
+            progress_callback("Brainstormed initial hypotheses")
 
         # 2. Generate and validate the initial Seed strategy
         seed_archetype = (
@@ -147,13 +152,25 @@ class AutoresearchEngine:
             f"Generating initial seed strategy for archetype: '{seed_archetype}'..."
         )
 
-        seed_output = await self.operators.initialize(archetype=seed_archetype)
-        self.best_strategy = StrategyCandidate(
-            seed_output.code,
-            archetype=seed_output.archetype_name,
-            explanation=seed_output.explanation,
-            generation=0,
-        )
+        try:
+            seed_output = await self.operators.initialize(archetype=seed_archetype)
+            self.best_strategy = StrategyCandidate(
+                seed_output.code,
+                archetype=seed_output.archetype_name,
+                explanation=seed_output.explanation,
+                generation=0,
+            )
+        except Exception as e:
+            if candidate_callback:
+                dummy = StrategyCandidate(
+                    "",
+                    archetype=seed_archetype,
+                    explanation=f"Seed strategy initialization failed: {e}",
+                    generation=0,
+                )
+                candidate_callback(dummy, origin="initial", status="invalid", err=str(e))
+            raise e
+
         # Establish seed base rating
         self.best_strategy.fitness.values = (self.evaluator.anchor.fitness.values[0],)
         self.best_strategy.fitness.valid = True
@@ -184,6 +201,8 @@ class AutoresearchEngine:
         logger.info(
             f"Seed strategy rating established at ELO: {self.best_strategy.fitness.values[0]:.2f}"
         )
+        if candidate_callback:
+            candidate_callback(self.best_strategy, origin="initial", status="valid")
 
         # Record seed in successful concepts list
         self.journal.successful_concepts.append(
@@ -208,10 +227,10 @@ class AutoresearchEngine:
             else:
                 desc += f" | Tokens: {global_usage_tracker.total_tokens}"
 
-            if progress:
-                progress.add_task(description=desc, total=None)
-            else:
-                logger.info(desc)
+            best_elo = self.best_strategy.fitness.values[0] if self.best_strategy and self.best_strategy.fitness.valid else None
+            if progress_callback:
+                progress_callback(f"Iteration {i + 1}/{iters}", best_elo=best_elo)
+            logger.info(desc)
 
             # A. Generate new candidate
             logger.info("Generating next candidate strategy...")
@@ -228,6 +247,14 @@ class AutoresearchEngine:
                 )
             except Exception as e:
                 logger.error(f"Candidate generation failed: {e}. Skipping iteration.")
+                if candidate_callback:
+                    dummy = StrategyCandidate(
+                        "",
+                        archetype=self.journal.next_ideas_to_try[0][:50] if self.journal.next_ideas_to_try else "Autoresearch Candidate",
+                        explanation=f"Candidate generation failed: {e}",
+                        generation=i + 1,
+                    )
+                    candidate_callback(dummy, origin="autoresearch", status="invalid", err=str(e))
                 continue
 
             # B. Evaluate candidate
@@ -307,6 +334,8 @@ class AutoresearchEngine:
                 f"Candidate Elo: {candidate_elo:.2f} | Best Elo: {best_elo:.2f} | "
                 f"Head-to-Head Win Rate: {win_rate:.1f}%"
             )
+            if candidate_callback:
+                candidate_callback(candidate, origin="autoresearch", status="valid")
 
             is_new_best = candidate_elo > best_elo
             if is_new_best:
@@ -341,6 +370,11 @@ class AutoresearchEngine:
                 logger.info(f"Next hypotheses queued: {self.journal.next_ideas_to_try}")
             except Exception as e:
                 logger.error(f"Failed to update research journal: {e}")
+
+            # Update best Elo after the iteration evaluation and journal update finishes
+            best_elo = self.best_strategy.fitness.values[0] if self.best_strategy and self.best_strategy.fitness.valid else None
+            if progress_callback:
+                progress_callback(f"Completed Iteration {i + 1}/{iters}", best_elo=best_elo)
 
         # Return final best strategy
         return self.best_strategy

@@ -256,10 +256,15 @@ class EvolutionEngine:
         self,
         gens: int,
         initial_population: Optional[List[StrategyCandidate]] = None,
-        progress: Optional[Any] = None,
+        progress_callback: Optional[Any] = None,
+        candidate_callback: Optional[Any] = None,
         max_tokens: Optional[int] = None,
     ) -> List[StrategyCandidate]:
-        """Runs the evolutionary loop for a specified number of generations."""
+        """Runs the evolutionary loop for a specified number of generations.
+
+        Updates the live progress via progress_callback and structured candidate logs
+        via candidate_callback. Handles max_tokens limits and generation transitions.
+        """
         population = initial_population
         if population is not None:
             self.population = population
@@ -294,11 +299,20 @@ class EvolutionEngine:
             else:
                 desc += f" | Tokens: {global_usage_tracker.total_tokens}"
 
-            if progress:
-                progress.add_task(description=desc, total=None)
-            else:
-                logger.info(desc)
-            population = await self.evolve_generation(population, gen_idx=g + 1)
+            best_elo = self.population[0].fitness.values[0] if self.population and self.population[0].fitness.valid else None
+            if progress_callback:
+                progress_callback(f"Generation {g + 1}/{gens}", best_elo=best_elo)
+            logger.info(desc)
+            
+            population = await self.evolve_generation(
+                population, gen_idx=g + 1, candidate_callback=candidate_callback
+            )
+
+            # Update best Elo after the generation evaluation finishes
+            best_elo = self.population[0].fitness.values[0] if self.population and self.population[0].fitness.valid else None
+            if progress_callback:
+                progress_callback(f"Completed Generation {g + 1}/{gens}", best_elo=best_elo)
+
         return population if population is not None else []
 
     def _tournament_selection(
@@ -329,8 +343,16 @@ class EvolutionEngine:
         self.evaluator.evaluate_individual(individual, self.population, self.hof)
 
     async def evolve_generation(
-        self, initial_population: List[StrategyCandidate] = None, gen_idx: int = 0
+        self,
+        initial_population: List[StrategyCandidate] = None,
+        gen_idx: int = 0,
+        candidate_callback: Optional[Any] = None,
     ):
+        """Evolves the population for a single generation.
+
+        Handles crossover, mutation, candidate callbacks, evaluation, elitism,
+        and journal updates.
+        """
         if initial_population is not None:
             self.population = initial_population
             # Initialize Elos for initial population if not set
@@ -380,7 +402,7 @@ class EvolutionEngine:
                             res = await self.operators.crossover(
                                 a, b, journal=self.journal
                             )
-                            return StrategyCandidate(
+                            cand = StrategyCandidate(
                                 res.code,
                                 archetype=res.archetype_name,
                                 explanation=res.explanation,
@@ -388,8 +410,18 @@ class EvolutionEngine:
                                 age=0,
                                 last_improved_generation=gen_idx,
                             )
+                            cand._origin = "crossover"
+                            return cand
                         except Exception as e:
                             logger.error(f"Crossover failed: {e}")
+                            if candidate_callback:
+                                dummy = StrategyCandidate(
+                                    "",
+                                    archetype="Hybrid Play",
+                                    explanation=f"Crossover failed: {e}",
+                                    generation=gen_idx,
+                                )
+                                candidate_callback(dummy, origin="crossover", status="invalid", err=str(e))
                             return copy.deepcopy(a)
 
                     new_population_tasks.extend([cross(p1, p2), cross(p2, p1)])
@@ -412,7 +444,7 @@ class EvolutionEngine:
                             res = await self.operators.mutate(
                                 a, journal=self.journal, mutation_type=mutation_type
                             )
-                            return StrategyCandidate(
+                            cand = StrategyCandidate(
                                 res.code,
                                 archetype=res.archetype_name,
                                 explanation=res.explanation,
@@ -420,8 +452,18 @@ class EvolutionEngine:
                                 age=0,
                                 last_improved_generation=gen_idx,
                             )
+                            cand._origin = "mutation"
+                            return cand
                         except Exception as e:
                             logger.error(f"Mutation failed: {e}")
+                            if candidate_callback:
+                                dummy = StrategyCandidate(
+                                    "",
+                                    archetype=a.archetype or "Mutated Play",
+                                    explanation=f"Mutation failed: {e}",
+                                    generation=gen_idx,
+                                )
+                                candidate_callback(dummy, origin="mutation", status="invalid", err=str(e))
                             return copy.deepcopy(a)
 
                     new_population_tasks.extend([mut(p1), mut(p2)])
@@ -444,7 +486,7 @@ class EvolutionEngine:
                         res = await self.operators.mutate(
                             a, journal=self.journal, mutation_type=mutation_type
                         )
-                        return StrategyCandidate(
+                        cand = StrategyCandidate(
                             res.code,
                             archetype=res.archetype_name,
                             explanation=res.explanation,
@@ -452,8 +494,18 @@ class EvolutionEngine:
                             age=0,
                             last_improved_generation=gen_idx,
                         )
+                        cand._origin = "mutation"
+                        return cand
                     except Exception as e:
                         logger.error(f"Mutation failed: {e}")
+                        if candidate_callback:
+                            dummy = StrategyCandidate(
+                                "",
+                                archetype=a.archetype or "Mutated Play",
+                                explanation=f"Mutation failed: {e}",
+                                generation=gen_idx,
+                            )
+                            candidate_callback(dummy, origin="mutation", status="invalid", err=str(e))
                         return copy.deepcopy(a)
 
                 new_population_tasks.append(mut(p1))
@@ -472,6 +524,8 @@ class EvolutionEngine:
         # 4. Evaluate offspring
         for ind in offspring:
             self.evaluate_individual(ind)
+            if candidate_callback and getattr(ind, "_origin", None) is not None:
+                candidate_callback(ind, origin=ind._origin, status="valid")
 
         # Track Elo improvements
         combined = self.population + offspring

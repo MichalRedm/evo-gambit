@@ -48,6 +48,8 @@ evo-gambit run [OPTIONS]
 - `--save-best` / `--no-save-best`: Save the best strategy as JSON (default: `True`).
 - `--save-hof` / `--no-save-hof`: Save all strategies from the Hall of Fame (default: `False`).
 - `--time-limit` (FLOAT): Execution time limit per move in seconds (default: `0.1`).
+- `--log-file` (TEXT): Path to a detailed log file (defaults to `detailed_run.log` in the run directory).
+- `--log-level` (TEXT): Log level for the detailed log file (`INFO` or `DEBUG`, default: `INFO`).
 
 #### Example:
 To run a small evolution run on Rock-Paper-Scissors using a specific model:
@@ -81,6 +83,8 @@ evo-gambit autoresearch [OPTIONS]
 - `--save-dir` (TEXT): Directory to save evolved strategies (default: `evolved_strategies`).
 - `--save-best` / `--no-save-best`: Save the best strategy as JSON (default: `True`).
 - `--time-limit` (FLOAT): Execution time limit per move in seconds (default: `0.1`).
+- `--log-file` (TEXT): Path to a detailed log file (defaults to `detailed_run.log` in the run directory).
+- `--log-level` (TEXT): Log level for the detailed log file (`INFO` or `DEBUG`, default: `INFO`).
 
 #### Example:
 To run a baseline discovery loop on Tic-Tac-Toe:
@@ -112,6 +116,21 @@ evo-gambit match --s1 path/to/strat1.json --s2 path/to/strat2.json [OPTIONS]
 #### Example:
 ```bash
 evo-gambit match --s1 evolved_strategies/rps/autoresearch_best.json --s2 evolved_strategies/rps/random.json --game rps --rounds 100
+```
+
+### 6. View Evolved Strategy
+Inspect a saved strategy JSON file, displaying structured metadata (archetype, explanation, generation, age, Elo rating) and fully syntax-highlighted Python implementation code.
+
+```bash
+evo-gambit view STRATEGY_PATH
+```
+
+#### Arguments:
+- `STRATEGY_PATH` (TEXT): The path to the strategy JSON file to view [required].
+
+#### Example:
+```bash
+evo-gambit view evolved_strategies/rps/2026-05-22_16-00-00/best_strategy.json
 ```
 
 ---

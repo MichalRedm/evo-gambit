@@ -7,6 +7,8 @@ from rich.console import Console
 from rich.table import Table
 from rich import box
 from rich.progress import Progress, SpinnerColumn, TextColumn
+from rich.panel import Panel
+from rich.syntax import Syntax
 from dotenv import load_dotenv
 
 from evo_gambit.game import RPSGame, CheaterGame, TicTacToeGame
@@ -21,6 +23,64 @@ if sys.platform == "win32":
 
 app = typer.Typer(help="Evo-Gambit: Evolving game strategies using LLMs")
 console = Console(force_terminal=True)
+
+
+def configure_logging(log_file: Optional[str] = None, log_level: str = "INFO"):
+    from loguru import logger
+    
+    logger.remove()
+    
+    # Configure file logging if requested
+    if log_file:
+        import os
+        log_file_dir = os.path.dirname(os.path.abspath(log_file))
+        if log_file_dir:
+            os.makedirs(log_file_dir, exist_ok=True)
+        logger.add(
+            log_file,
+            format="{time:YYYY-MM-DD HH:mm:ss} | {level: <8} | {name}:{function}:{line} - {message}",
+            level=log_level.upper(),
+            encoding="utf-8",
+        )
+        
+    # Configure clean, beautiful custom Rich console sink
+    def custom_rich_sink(message):
+        record = message.record
+        msg = record["message"]
+        level = record["level"].name
+        
+        if level in ("DEBUG", "TRACE"):
+            return
+            
+        if level == "ERROR":
+            console.print(f"[bold red]✗ ERROR: {msg}[/bold red]")
+        elif level == "WARNING":
+            console.print(f"[bold yellow]⚠ WARNING: {msg}[/bold yellow]")
+        elif "New Best Strategy Found!" in msg or "New Best Strategy" in msg:
+            console.print(f"[bold green]★ {msg}[/bold green]")
+        elif "Seed strategy rating established" in msg:
+            console.print(f"[bold green]🌱 {msg}[/bold green]")
+        elif "Initialized strategy:" in msg:
+            console.print(f"[green]🚀 {msg}[/green]")
+        elif "Crossover complete:" in msg:
+            console.print(f"[dim]🧬 {msg}[/dim]")
+        elif "Mutation complete" in msg:
+            console.print(f"[dim]⚡ {msg}[/dim]")
+        elif "lessons learned" in msg.lower() or "hypotheses" in msg.lower() or "research journal" in msg.lower():
+            console.print(f"[cyan]💡 {msg}[/cyan]")
+        elif "validation failed" in msg.lower() or "self-correction" in msg.lower():
+            console.print(f"[yellow]⚠ {msg}[/yellow]")
+        elif "Evaluating candidate:" in msg or "Evaluating seed strategy" in msg or "Evaluating initial population" in msg:
+            console.print(f"[cyan]📊 {msg}[/cyan]")
+        elif "Starting Evolution" in msg or "Starting Autoresearch" in msg:
+            console.print(f"[bold cyan]▶ {msg}[/bold cyan]")
+        elif "Evolution Complete" in msg or "Autoresearch Loop Complete" in msg:
+            console.print(f"[bold green]🏁 {msg}[/bold green]")
+        else:
+            console.print(f"[white]{msg}[/white]")
+
+    logger.add(custom_rich_sink, level="INFO")
+
 
 GAMES = {
     "rps": RPSGame,
@@ -106,6 +166,12 @@ def run(
     time_limit: float = typer.Option(
         0.1, "--time-limit", help="Execution time limit per move in seconds"
     ),
+    log_file: Optional[str] = typer.Option(
+        None, "--log-file", help="Path to detailed log file. Defaults to detailed_run.log in save directory."
+    ),
+    log_level: str = typer.Option(
+        "INFO", "--log-level", help="Log level for detailed log file (DEBUG or INFO)"
+    ),
 ):
     """Run evolutionary strategy generation."""
     load_dotenv()
@@ -145,6 +211,8 @@ def run(
             journal_dropout,
             max_strikes,
             time_limit,
+            log_file,
+            log_level,
         )
     )
 
@@ -167,16 +235,59 @@ async def async_run(
     journal_dropout: float,
     max_strikes: int,
     time_limit: float,
+    log_file: Optional[str],
+    log_level: str,
 ):
     if gens is None:
         gens = 5 if max_tokens is None else 100000
+
+    import os
+    import time
+
+    timestamp = time.strftime("%Y%m%d_%H%M%S")
+    game_save_dir = os.path.join(save_dir, game_key, timestamp)
+    os.makedirs(game_save_dir, exist_ok=True)
+
+    # Resolve log file path
+    actual_log_file = log_file if log_file else os.path.join(game_save_dir, "detailed_run.log")
+    configure_logging(actual_log_file, log_level)
+
+    # Candidates log path
+    candidates_log_path = os.path.join(game_save_dir, "candidates.jsonl")
+
+    # Candidates logger callback
+    def candidate_callback(candidate: StrategyCandidate, origin: str, status: str, err: Optional[str] = None):
+        import json
+        record = {
+            "timestamp": time.time(),
+            "archetype": candidate.archetype,
+            "explanation": candidate.explanation,
+            "origin": origin,
+            "status": status,
+            "validation_error": err,
+            "elo": candidate.fitness.values[0] if candidate.fitness.valid else None,
+            "code": candidate.code,
+        }
+        with open(candidates_log_path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
     try:
         with Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
             console=console,
-        ):
+        ) as progress:
+            progress_task = progress.add_task(description="Initializing...", total=None)
+
+            def progress_callback(description: str, best_elo: Optional[float] = None):
+                status = f"[bold cyan]▶ {description}[/bold cyan]"
+                if best_elo is not None:
+                    status += f" | [bold green]Best Elo: {best_elo:.1f}[/bold green]"
+                status += f" | [yellow]Tokens: {global_usage_tracker.total_tokens:,}[/yellow]"
+                progress.update(progress_task, description=status)
+
+            progress_callback("Setting up game")
+
             # 1. Setup Game
             if game_key not in GAMES:
                 console.print(f"[red]Error: Game '{game_key}' not found.[/red]")
@@ -200,22 +311,28 @@ async def async_run(
             )
 
             # 3. Initial Population (LLM-based with dynamic concepts)
-            console.print(
-                "[yellow]Analyzing game and brainstorming concepts...[/yellow]"
-            )
+            progress_callback("Brainstorming strategy concepts")
             concepts = await operators.generate_concepts(n=pop_size)
 
-            console.print(
-                f"[yellow]Generating {pop_size} initial strategies...[/yellow]"
-            )
-            init_tasks = [operators.initialize(archetype=c) for c in concepts]
+            progress_callback("Initializing initial population")
+            init_tasks = []
+            for c in concepts:
+                async def init_with_callback(arch):
+                    try:
+                        res = await operators.initialize(archetype=arch)
+                        cand = StrategyCandidate(
+                            res.code, archetype=res.archetype_name, explanation=res.explanation
+                        )
+                        candidate_callback(cand, origin="initial", status="valid")
+                        return cand
+                    except Exception as e:
+                        dummy = StrategyCandidate("", archetype=arch, explanation=str(e))
+                        candidate_callback(dummy, origin="initial", status="invalid", err=str(e))
+                        return None
+                init_tasks.append(init_with_callback(c))
+
             init_outputs = await asyncio.gather(*init_tasks)
-            population = [
-                StrategyCandidate(
-                    res.code, archetype=res.archetype_name, explanation=res.explanation
-                )
-                for res in init_outputs
-            ]
+            population = [cand for cand in init_outputs if cand is not None]
 
             # 4. Setup Evaluator & Engine
             evaluator = StrategyEvaluator(
@@ -235,22 +352,16 @@ async def async_run(
             )
 
             # 5. Evolve
-            console.print(
-                f"Starting Evolution\nGame: {game_key}\nModel: {model}\nPopulation Size: {pop_size}\nGenerations: {gens}"
-            )
+            progress_callback("Starting evolution loop")
             final_population = await engine.evolve(
                 gens=gens,
                 initial_population=population,
+                progress_callback=progress_callback,
+                candidate_callback=candidate_callback,
                 max_tokens=max_tokens,
             )
 
             # 6. Saving results
-            import os
-            import time
-
-            timestamp = time.strftime("%Y%m%d_%H%M%S")
-            game_save_dir = os.path.join(save_dir, game_key, timestamp)
-
             if save_best and final_population:
                 best = final_population[0]
                 save_path = os.path.join(game_save_dir, "best_strategy.json")
@@ -276,11 +387,12 @@ async def async_run(
                 )
             console.print("\n[bold green]Evolution Complete![/bold green]")
             # Best strategy is the first member of the final population
-            best = final_population[0]
-            console.print(
-                f"\n[bold]Best Strategy (Elo: {best.fitness.values[0]:.2f}):[/bold]"
-            )
-            console.print(best.code)
+            if final_population:
+                best = final_population[0]
+                console.print(
+                    f"\n[bold]Best Strategy (Elo: {best.fitness.values[0]:.2f}):[/bold]"
+                )
+                console.print(best.code)
     finally:
         # 7. Usage Stats
         # Always show the table so the user sees the monitoring is active
@@ -418,6 +530,12 @@ def autoresearch(
     time_limit: float = typer.Option(
         0.1, "--time-limit", help="Execution time limit per move in seconds"
     ),
+    log_file: Optional[str] = typer.Option(
+        None, "--log-file", help="Path to detailed log file. Defaults to detailed_run.log in save directory."
+    ),
+    log_level: str = typer.Option(
+        "INFO", "--log-level", help="Log level for detailed log file (DEBUG or INFO)"
+    ),
 ):
     """Run baseline Autoresearch strategy discovery loop."""
     load_dotenv()
@@ -454,6 +572,8 @@ def autoresearch(
             journal_dropout,
             max_strikes,
             time_limit,
+            log_file,
+            log_level,
         )
     )
 
@@ -473,16 +593,61 @@ async def async_autoresearch(
     journal_dropout: float,
     max_strikes: int,
     time_limit: float,
+    log_file: Optional[str],
+    log_level: str,
 ):
     if iters is None:
         iters = 10 if max_tokens is None else 100000
+
+    import os
+    import time
+
+    timestamp = time.strftime("%Y%m%d_%H%M%S")
+    game_save_dir = os.path.join(
+        save_dir, game_key, f"autoresearch_{timestamp}"
+    )
+    os.makedirs(game_save_dir, exist_ok=True)
+
+    # Resolve log file path
+    actual_log_file = log_file if log_file else os.path.join(game_save_dir, "detailed_run.log")
+    configure_logging(actual_log_file, log_level)
+
+    # Candidates log path
+    candidates_log_path = os.path.join(game_save_dir, "candidates.jsonl")
+
+    # Candidates logger callback
+    def candidate_callback(candidate: StrategyCandidate, origin: str, status: str, err: Optional[str] = None):
+        import json
+        record = {
+            "timestamp": time.time(),
+            "archetype": candidate.archetype,
+            "explanation": candidate.explanation,
+            "origin": origin,
+            "status": status,
+            "validation_error": err,
+            "elo": candidate.fitness.values[0] if candidate.fitness.valid else None,
+            "code": candidate.code,
+        }
+        with open(candidates_log_path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
     try:
         with Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
             console=console,
-        ):
+        ) as progress:
+            progress_task = progress.add_task(description="Initializing...", total=None)
+
+            def progress_callback(description: str, best_elo: Optional[float] = None):
+                status = f"[bold cyan]▶ {description}[/bold cyan]"
+                if best_elo is not None:
+                    status += f" | [bold green]Best Elo: {best_elo:.1f}[/bold green]"
+                status += f" | [yellow]Tokens: {global_usage_tracker.total_tokens:,}[/yellow]"
+                progress.update(progress_task, description=status)
+
+            progress_callback("Setting up game")
+
             # 1. Setup Game
             if game_key not in GAMES:
                 console.print(f"[red]Error: Game '{game_key}' not found.[/red]")
@@ -530,24 +695,16 @@ async def async_autoresearch(
             )
 
             # 5. Run Autoresearch
-            console.print(
-                f"Starting Autoresearch Loop\nGame: {game_key}\nModel: {model}\nIterations: {iters}"
-            )
+            progress_callback("Starting Autoresearch Loop")
 
             best = await engine.search(
                 iters=iters,
+                progress_callback=progress_callback,
+                candidate_callback=candidate_callback,
                 max_tokens=max_tokens,
             )
 
             # 6. Save results
-            import os
-            import time
-
-            timestamp = time.strftime("%Y%m%d_%H%M%S")
-            game_save_dir = os.path.join(
-                save_dir, game_key, f"autoresearch_{timestamp}"
-            )
-
             if save_best and best:
                 save_path = os.path.join(game_save_dir, "best_strategy.json")
                 best.save_json(save_path)
@@ -563,31 +720,32 @@ async def async_autoresearch(
                     f"(Used: {global_usage_tracker.total_tokens:,}).[/yellow]"
                 )
             console.print("\n[bold green]Autoresearch Loop Complete![/bold green]")
-            console.print(
-                f"\n[bold]Best Strategy (Elo: {best.fitness.values[0]:.2f}):[/bold]"
-            )
-            console.print(best.code)
+            if best:
+                console.print(
+                    f"\n[bold]Best Strategy (Elo: {best.fitness.values[0]:.2f}):[/bold]"
+                )
+                console.print(best.code)
 
-            # 8. Print Research Journal
-            console.print("\n[bold cyan]=== Final Research Journal ===[/bold cyan]")
+                # 8. Print Research Journal
+                console.print("\n[bold cyan]=== Final Research Journal ===[/bold cyan]")
 
-            table_lessons = Table(title="Lessons Learned", box=box.MINIMAL)
-            table_lessons.add_column("Insight", style="green")
-            for lesson in engine.journal.lessons_learned:
-                table_lessons.add_row(lesson)
-            console.print(table_lessons)
+                table_lessons = Table(title="Lessons Learned", box=box.MINIMAL)
+                table_lessons.add_column("Insight", style="green")
+                for lesson in engine.journal.lessons_learned:
+                    table_lessons.add_row(lesson)
+                console.print(table_lessons)
 
-            table_failed = Table(title="Failed Hypotheses", box=box.MINIMAL)
-            table_failed.add_column("Idea", style="red")
-            for failed in engine.journal.failed_hypotheses:
-                table_failed.add_row(failed)
-            console.print(table_failed)
+                table_failed = Table(title="Failed Hypotheses", box=box.MINIMAL)
+                table_failed.add_column("Idea", style="red")
+                for failed in engine.journal.failed_hypotheses:
+                    table_failed.add_row(failed)
+                console.print(table_failed)
 
-            table_success = Table(title="Successful Concepts", box=box.MINIMAL)
-            table_success.add_column("Concept", style="cyan")
-            for success in engine.journal.successful_concepts:
-                table_success.add_row(success)
-            console.print(table_success)
+                table_success = Table(title="Successful Concepts", box=box.MINIMAL)
+                table_success.add_column("Concept", style="cyan")
+                for success in engine.journal.successful_concepts:
+                    table_success.add_row(success)
+                console.print(table_success)
 
     finally:
         # 9. Usage Stats
@@ -603,6 +761,56 @@ async def async_autoresearch(
         )
         table.add_row("Total Tokens", f"{global_usage_tracker.total_tokens:,}")
         console.print(table)
+
+
+@app.command()
+def view(
+    strategy_path: str = typer.Argument(..., help="Path to strategy JSON file"),
+):
+    """View a saved strategy with rich formatting and syntax highlighting."""
+    import os
+    if not os.path.exists(strategy_path):
+        console.print(f"[bold red]Error: Strategy file not found at '{strategy_path}'[/bold red]")
+        sys.exit(1)
+
+    try:
+        candidate = StrategyCandidate.load_json(strategy_path)
+    except Exception as e:
+        console.print(f"[bold red]Error loading strategy JSON: {e}[/bold red]")
+        sys.exit(1)
+
+    # Prepare metadata panel content
+    metadata_table = Table.grid(padding=(0, 2))
+    metadata_table.add_column(style="bold cyan")
+    metadata_table.add_column(style="magenta")
+
+    metadata_table.add_row("Archetype:", candidate.archetype)
+    metadata_table.add_row("Explanation:", candidate.explanation)
+    metadata_table.add_row("Generation:", str(candidate.generation))
+    metadata_table.add_row("Age:", str(candidate.age))
+    
+    elo_val = candidate.fitness.values[0] if candidate.fitness.valid else "Unevaluated"
+    if isinstance(elo_val, float):
+        metadata_table.add_row("Elo Rating:", f"{elo_val:.2f}")
+    else:
+        metadata_table.add_row("Elo Rating:", str(elo_val))
+
+    # Syntax highlight the strategy code
+    syntax_code = Syntax(candidate.code, "python", theme="monokai", line_numbers=True, word_wrap=True)
+
+    console.print()
+    console.print(Panel(
+        metadata_table,
+        title=f"[bold green]★ Strategy Metadata ★[/bold green]",
+        box=box.ROUNDED,
+        border_style="green",
+    ))
+    console.print(Panel(
+        syntax_code,
+        title=f"[bold blue]Strategy Code ({strategy_path})[/bold blue]",
+        box=box.ROUNDED,
+        border_style="blue",
+    ))
 
 
 if __name__ == "__main__":

@@ -36,6 +36,7 @@ Benchmarking Evo-Gambit's algorithms (Evolutionary and Autoresearch) under fair 
 - [x] Implemented token-budget early termination for `EvolutionEngine` and `AutoresearchEngine` via `--max-tokens` CLI flag, enabling fair benchmarking of both algorithms.
 - [x] Refactored evolutionary engine mutation selection using Elo-tiers and birth-age stagnation to fix parent stagnation and enable macro-mutations.
 - [x] Documented GameProxy's full lookahead/simulation API in strategy templates, guiding LLM strategy generation to utilize forward-looking search combined with heuristics.
+- [x] Overhauled the CLI and logging system to separate high-level interactive progress visualizer (using Rich live progress indicators and styled console warnings) from detailed operational/developer logging (via log_file redirect). Implemented 'view' command for syntax-highlighted terminal strategy inspection.
 - [ ] Implement persistent database for evolutionary history and strategy archiving.
 - [ ] Add support for multi-agent games and league-based evaluation.
 
@@ -53,4 +54,4 @@ Benchmarking Evo-Gambit's algorithms (Evolutionary and Autoresearch) under fair 
 
 ## Observability
 - Use `loguru` for all logging. Avoid `print()` or standard `logging` module.
-- The logger is pre-configured in `src/evo_gambit/__init__.py`.
+- High-level, beautiful terminal progress tracking is provided by a custom Rich console sink with status spinners and categorized color alerts. Detailed developer logs (such as LiteLLM payloads, dry-run exception tracebacks, and template renders) are seamlessly routed to a dedicated log file (`detailed_run.log`) to keep terminal views uncluttered.
