@@ -27,12 +27,13 @@ console = Console(force_terminal=True)
 
 def configure_logging(log_file: Optional[str] = None, log_level: str = "INFO"):
     from loguru import logger
-    
+
     logger.remove()
-    
+
     # Configure file logging if requested
     if log_file:
         import os
+
         log_file_dir = os.path.dirname(os.path.abspath(log_file))
         if log_file_dir:
             os.makedirs(log_file_dir, exist_ok=True)
@@ -42,16 +43,16 @@ def configure_logging(log_file: Optional[str] = None, log_level: str = "INFO"):
             level=log_level.upper(),
             encoding="utf-8",
         )
-        
+
     # Configure clean, beautiful custom Rich console sink
     def custom_rich_sink(message):
         record = message.record
         msg = record["message"]
         level = record["level"].name
-        
+
         if level in ("DEBUG", "TRACE"):
             return
-            
+
         if level == "ERROR":
             console.print(f"[bold red]✗ ERROR: {msg}[/bold red]")
         elif level == "WARNING":
@@ -66,11 +67,19 @@ def configure_logging(log_file: Optional[str] = None, log_level: str = "INFO"):
             console.print(f"[dim]🧬 {msg}[/dim]")
         elif "Mutation complete" in msg:
             console.print(f"[dim]⚡ {msg}[/dim]")
-        elif "lessons learned" in msg.lower() or "hypotheses" in msg.lower() or "research journal" in msg.lower():
+        elif (
+            "lessons learned" in msg.lower()
+            or "hypotheses" in msg.lower()
+            or "research journal" in msg.lower()
+        ):
             console.print(f"[cyan]💡 {msg}[/cyan]")
         elif "validation failed" in msg.lower() or "self-correction" in msg.lower():
             console.print(f"[yellow]⚠ {msg}[/yellow]")
-        elif "Evaluating candidate:" in msg or "Evaluating seed strategy" in msg or "Evaluating initial population" in msg:
+        elif (
+            "Evaluating candidate:" in msg
+            or "Evaluating seed strategy" in msg
+            or "Evaluating initial population" in msg
+        ):
             console.print(f"[cyan]📊 {msg}[/cyan]")
         elif "Starting Evolution" in msg or "Starting Autoresearch" in msg:
             console.print(f"[bold cyan]▶ {msg}[/bold cyan]")
@@ -167,7 +176,9 @@ def run(
         0.1, "--time-limit", help="Execution time limit per move in seconds"
     ),
     log_file: Optional[str] = typer.Option(
-        None, "--log-file", help="Path to detailed log file. Defaults to detailed_run.log in save directory."
+        None,
+        "--log-file",
+        help="Path to detailed log file. Defaults to detailed_run.log in save directory.",
     ),
     log_level: str = typer.Option(
         "INFO", "--log-level", help="Log level for detailed log file (DEBUG or INFO)"
@@ -249,15 +260,23 @@ async def async_run(
     os.makedirs(game_save_dir, exist_ok=True)
 
     # Resolve log file path
-    actual_log_file = log_file if log_file else os.path.join(game_save_dir, "detailed_run.log")
+    actual_log_file = (
+        log_file if log_file else os.path.join(game_save_dir, "detailed_run.log")
+    )
     configure_logging(actual_log_file, log_level)
 
     # Candidates log path
     candidates_log_path = os.path.join(game_save_dir, "candidates.jsonl")
 
     # Candidates logger callback
-    def candidate_callback(candidate: StrategyCandidate, origin: str, status: str, err: Optional[str] = None):
+    def candidate_callback(
+        candidate: StrategyCandidate,
+        origin: str,
+        status: str,
+        err: Optional[str] = None,
+    ):
         import json
+
         record = {
             "timestamp": time.time(),
             "archetype": candidate.archetype,
@@ -283,7 +302,9 @@ async def async_run(
                 status = f"[bold cyan]▶ {description}[/bold cyan]"
                 if best_elo is not None:
                     status += f" | [bold green]Best Elo: {best_elo:.1f}[/bold green]"
-                status += f" | [yellow]Tokens: {global_usage_tracker.total_tokens:,}[/yellow]"
+                status += (
+                    f" | [yellow]Tokens: {global_usage_tracker.total_tokens:,}[/yellow]"
+                )
                 progress.update(progress_task, description=status)
 
             progress_callback("Setting up game")
@@ -317,18 +338,26 @@ async def async_run(
             progress_callback("Initializing initial population")
             init_tasks = []
             for c in concepts:
+
                 async def init_with_callback(arch):
                     try:
                         res = await operators.initialize(archetype=arch)
                         cand = StrategyCandidate(
-                            res.code, archetype=res.archetype_name, explanation=res.explanation
+                            res.code,
+                            archetype=res.archetype_name,
+                            explanation=res.explanation,
                         )
                         candidate_callback(cand, origin="initial", status="valid")
                         return cand
                     except Exception as e:
-                        dummy = StrategyCandidate("", archetype=arch, explanation=str(e))
-                        candidate_callback(dummy, origin="initial", status="invalid", err=str(e))
+                        dummy = StrategyCandidate(
+                            "", archetype=arch, explanation=str(e)
+                        )
+                        candidate_callback(
+                            dummy, origin="initial", status="invalid", err=str(e)
+                        )
                         return None
+
                 init_tasks.append(init_with_callback(c))
 
             init_outputs = await asyncio.gather(*init_tasks)
@@ -531,7 +560,9 @@ def autoresearch(
         0.1, "--time-limit", help="Execution time limit per move in seconds"
     ),
     log_file: Optional[str] = typer.Option(
-        None, "--log-file", help="Path to detailed log file. Defaults to detailed_run.log in save directory."
+        None,
+        "--log-file",
+        help="Path to detailed log file. Defaults to detailed_run.log in save directory.",
     ),
     log_level: str = typer.Option(
         "INFO", "--log-level", help="Log level for detailed log file (DEBUG or INFO)"
@@ -603,21 +634,27 @@ async def async_autoresearch(
     import time
 
     timestamp = time.strftime("%Y%m%d_%H%M%S")
-    game_save_dir = os.path.join(
-        save_dir, game_key, f"autoresearch_{timestamp}"
-    )
+    game_save_dir = os.path.join(save_dir, game_key, f"autoresearch_{timestamp}")
     os.makedirs(game_save_dir, exist_ok=True)
 
     # Resolve log file path
-    actual_log_file = log_file if log_file else os.path.join(game_save_dir, "detailed_run.log")
+    actual_log_file = (
+        log_file if log_file else os.path.join(game_save_dir, "detailed_run.log")
+    )
     configure_logging(actual_log_file, log_level)
 
     # Candidates log path
     candidates_log_path = os.path.join(game_save_dir, "candidates.jsonl")
 
     # Candidates logger callback
-    def candidate_callback(candidate: StrategyCandidate, origin: str, status: str, err: Optional[str] = None):
+    def candidate_callback(
+        candidate: StrategyCandidate,
+        origin: str,
+        status: str,
+        err: Optional[str] = None,
+    ):
         import json
+
         record = {
             "timestamp": time.time(),
             "archetype": candidate.archetype,
@@ -643,7 +680,9 @@ async def async_autoresearch(
                 status = f"[bold cyan]▶ {description}[/bold cyan]"
                 if best_elo is not None:
                     status += f" | [bold green]Best Elo: {best_elo:.1f}[/bold green]"
-                status += f" | [yellow]Tokens: {global_usage_tracker.total_tokens:,}[/yellow]"
+                status += (
+                    f" | [yellow]Tokens: {global_usage_tracker.total_tokens:,}[/yellow]"
+                )
                 progress.update(progress_task, description=status)
 
             progress_callback("Setting up game")
@@ -769,8 +808,11 @@ def view(
 ):
     """View a saved strategy with rich formatting and syntax highlighting."""
     import os
+
     if not os.path.exists(strategy_path):
-        console.print(f"[bold red]Error: Strategy file not found at '{strategy_path}'[/bold red]")
+        console.print(
+            f"[bold red]Error: Strategy file not found at '{strategy_path}'[/bold red]"
+        )
         sys.exit(1)
 
     try:
@@ -788,7 +830,7 @@ def view(
     metadata_table.add_row("Explanation:", candidate.explanation)
     metadata_table.add_row("Generation:", str(candidate.generation))
     metadata_table.add_row("Age:", str(candidate.age))
-    
+
     elo_val = candidate.fitness.values[0] if candidate.fitness.valid else "Unevaluated"
     if isinstance(elo_val, float):
         metadata_table.add_row("Elo Rating:", f"{elo_val:.2f}")
@@ -796,21 +838,27 @@ def view(
         metadata_table.add_row("Elo Rating:", str(elo_val))
 
     # Syntax highlight the strategy code
-    syntax_code = Syntax(candidate.code, "python", theme="monokai", line_numbers=True, word_wrap=True)
+    syntax_code = Syntax(
+        candidate.code, "python", theme="monokai", line_numbers=True, word_wrap=True
+    )
 
     console.print()
-    console.print(Panel(
-        metadata_table,
-        title=f"[bold green]★ Strategy Metadata ★[/bold green]",
-        box=box.ROUNDED,
-        border_style="green",
-    ))
-    console.print(Panel(
-        syntax_code,
-        title=f"[bold blue]Strategy Code ({strategy_path})[/bold blue]",
-        box=box.ROUNDED,
-        border_style="blue",
-    ))
+    console.print(
+        Panel(
+            metadata_table,
+            title="[bold green]★ Strategy Metadata ★[/bold green]",
+            box=box.ROUNDED,
+            border_style="green",
+        )
+    )
+    console.print(
+        Panel(
+            syntax_code,
+            title=f"[bold blue]Strategy Code ({strategy_path})[/bold blue]",
+            box=box.ROUNDED,
+            border_style="blue",
+        )
+    )
 
 
 if __name__ == "__main__":

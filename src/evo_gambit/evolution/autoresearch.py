@@ -168,7 +168,9 @@ class AutoresearchEngine:
                     explanation=f"Seed strategy initialization failed: {e}",
                     generation=0,
                 )
-                candidate_callback(dummy, origin="initial", status="invalid", err=str(e))
+                candidate_callback(
+                    dummy, origin="initial", status="invalid", err=str(e)
+                )
             raise e
 
         # Establish seed base rating
@@ -227,7 +229,11 @@ class AutoresearchEngine:
             else:
                 desc += f" | Tokens: {global_usage_tracker.total_tokens}"
 
-            best_elo = self.best_strategy.fitness.values[0] if self.best_strategy and self.best_strategy.fitness.valid else None
+            best_elo = (
+                self.best_strategy.fitness.values[0]
+                if self.best_strategy and self.best_strategy.fitness.valid
+                else None
+            )
             if progress_callback:
                 progress_callback(f"Iteration {i + 1}/{iters}", best_elo=best_elo)
             logger.info(desc)
@@ -250,11 +256,15 @@ class AutoresearchEngine:
                 if candidate_callback:
                     dummy = StrategyCandidate(
                         "",
-                        archetype=self.journal.next_ideas_to_try[0][:50] if self.journal.next_ideas_to_try else "Autoresearch Candidate",
+                        archetype=self.journal.next_ideas_to_try[0][:50]
+                        if self.journal.next_ideas_to_try
+                        else "Autoresearch Candidate",
                         explanation=f"Candidate generation failed: {e}",
                         generation=i + 1,
                     )
-                    candidate_callback(dummy, origin="autoresearch", status="invalid", err=str(e))
+                    candidate_callback(
+                        dummy, origin="autoresearch", status="invalid", err=str(e)
+                    )
                 continue
 
             # B. Evaluate candidate
@@ -372,9 +382,15 @@ class AutoresearchEngine:
                 logger.error(f"Failed to update research journal: {e}")
 
             # Update best Elo after the iteration evaluation and journal update finishes
-            best_elo = self.best_strategy.fitness.values[0] if self.best_strategy and self.best_strategy.fitness.valid else None
+            best_elo = (
+                self.best_strategy.fitness.values[0]
+                if self.best_strategy and self.best_strategy.fitness.valid
+                else None
+            )
             if progress_callback:
-                progress_callback(f"Completed Iteration {i + 1}/{iters}", best_elo=best_elo)
+                progress_callback(
+                    f"Completed Iteration {i + 1}/{iters}", best_elo=best_elo
+                )
 
         # Return final best strategy
         return self.best_strategy

@@ -299,19 +299,29 @@ class EvolutionEngine:
             else:
                 desc += f" | Tokens: {global_usage_tracker.total_tokens}"
 
-            best_elo = self.population[0].fitness.values[0] if self.population and self.population[0].fitness.valid else None
+            best_elo = (
+                self.population[0].fitness.values[0]
+                if self.population and self.population[0].fitness.valid
+                else None
+            )
             if progress_callback:
                 progress_callback(f"Generation {g + 1}/{gens}", best_elo=best_elo)
             logger.info(desc)
-            
+
             population = await self.evolve_generation(
                 population, gen_idx=g + 1, candidate_callback=candidate_callback
             )
 
             # Update best Elo after the generation evaluation finishes
-            best_elo = self.population[0].fitness.values[0] if self.population and self.population[0].fitness.valid else None
+            best_elo = (
+                self.population[0].fitness.values[0]
+                if self.population and self.population[0].fitness.valid
+                else None
+            )
             if progress_callback:
-                progress_callback(f"Completed Generation {g + 1}/{gens}", best_elo=best_elo)
+                progress_callback(
+                    f"Completed Generation {g + 1}/{gens}", best_elo=best_elo
+                )
 
         return population if population is not None else []
 
@@ -421,7 +431,12 @@ class EvolutionEngine:
                                     explanation=f"Crossover failed: {e}",
                                     generation=gen_idx,
                                 )
-                                candidate_callback(dummy, origin="crossover", status="invalid", err=str(e))
+                                candidate_callback(
+                                    dummy,
+                                    origin="crossover",
+                                    status="invalid",
+                                    err=str(e),
+                                )
                             return copy.deepcopy(a)
 
                     new_population_tasks.extend([cross(p1, p2), cross(p2, p1)])
@@ -463,7 +478,12 @@ class EvolutionEngine:
                                     explanation=f"Mutation failed: {e}",
                                     generation=gen_idx,
                                 )
-                                candidate_callback(dummy, origin="mutation", status="invalid", err=str(e))
+                                candidate_callback(
+                                    dummy,
+                                    origin="mutation",
+                                    status="invalid",
+                                    err=str(e),
+                                )
                             return copy.deepcopy(a)
 
                     new_population_tasks.extend([mut(p1), mut(p2)])
@@ -505,7 +525,9 @@ class EvolutionEngine:
                                 explanation=f"Mutation failed: {e}",
                                 generation=gen_idx,
                             )
-                            candidate_callback(dummy, origin="mutation", status="invalid", err=str(e))
+                            candidate_callback(
+                                dummy, origin="mutation", status="invalid", err=str(e)
+                            )
                         return copy.deepcopy(a)
 
                 new_population_tasks.append(mut(p1))

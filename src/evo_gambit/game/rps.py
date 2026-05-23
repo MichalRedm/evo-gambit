@@ -64,15 +64,18 @@ class RPSGame(BaseGame):
     def apply_action(self, state: RPSState, action: str) -> RPSState:
         if isinstance(state, dict):
             # Fast dict copying
-            new_decks = [{"rock": d["rock"], "paper": d["paper"], "scissors": d["scissors"]} for d in state["decks"]]
+            new_decks = [
+                {"rock": d["rock"], "paper": d["paper"], "scissors": d["scissors"]}
+                for d in state["decks"]
+            ]
             new_scores = list(state["scores"])
             new_history = list(state.get("history", []))
             new_history.append({"player": state["current_player"], "move": action})
             new_turn = state.get("turn", 0) + 1
-            
+
             # Decrement count in new_decks
             new_decks[state["current_player"]][action] -= 1
-            
+
             new_state = {
                 "n": state["n"],
                 "decks": new_decks,
@@ -83,16 +86,20 @@ class RPSGame(BaseGame):
                 "winner": state.get("winner", None),
                 "turn": new_turn,
                 "history": new_history,
-                "metadata": state.get("metadata", {})
+                "metadata": state.get("metadata", {}),
             }
-            
+
             if state.get("pending_move") is None:
                 new_state["pending_move"] = action
                 new_state["current_player"] = 1 - state["current_player"]
             else:
-                p0_move = state["pending_move"] if state["current_player"] == 1 else action
-                p1_move = action if state["current_player"] == 1 else state["pending_move"]
-                
+                p0_move = (
+                    state["pending_move"] if state["current_player"] == 1 else action
+                )
+                p1_move = (
+                    action if state["current_player"] == 1 else state["pending_move"]
+                )
+
                 result = self._resolve_round(p0_move, p1_move)
                 if result == 1:
                     new_state["scores"][0] += 1
@@ -100,10 +107,10 @@ class RPSGame(BaseGame):
                 elif result == -1:
                     new_state["scores"][0] -= 1
                     new_state["scores"][1] += 1
-                
+
                 new_state["pending_move"] = None
                 new_state["round_number"] += 1
-                
+
                 if new_state["round_number"] > 3 * state["n"]:
                     if new_state["scores"][0] > new_state["scores"][1]:
                         new_state["winner"] = 0
@@ -113,8 +120,8 @@ class RPSGame(BaseGame):
                         new_state["winner"] = -1
                 else:
                     new_state["current_player"] = (new_state["round_number"] + 1) % 2
-            
-            return new_state # type: ignore
+
+            return new_state  # type: ignore
 
         new_state = state.model_copy(deep=True)
         new_state.history.append({"player": state.current_player, "move": action})

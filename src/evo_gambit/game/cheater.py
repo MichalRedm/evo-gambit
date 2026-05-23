@@ -150,12 +150,16 @@ class CheaterGame(BaseGame):
             new_state = {
                 "hands": new_hands,
                 "pile": new_pile,
-                "last_declaration": tuple(state["last_declaration"]) if state.get("last_declaration") else None,
+                "last_declaration": tuple(state["last_declaration"])
+                if state.get("last_declaration")
+                else None,
                 "current_player": state["current_player"],
                 "pending_check": state.get("pending_check", False),
                 "winner": state.get("winner", None),
                 "last_move_player": state.get("last_move_player", None),
-                "last_true_card": tuple(state["last_true_card"]) if state.get("last_true_card") else None,
+                "last_true_card": tuple(state["last_true_card"])
+                if state.get("last_true_card")
+                else None,
                 "turn": new_turn,
                 "history": new_history,
                 "metadata": state.get("metadata", {}),
@@ -207,8 +211,16 @@ class CheaterGame(BaseGame):
 
                 if check:
                     # Resolve check
-                    last_true_card = tuple(state["last_true_card"]) if state.get("last_true_card") else None
-                    last_declaration = tuple(state["last_declaration"]) if state.get("last_declaration") else None
+                    last_true_card = (
+                        tuple(state["last_true_card"])
+                        if state.get("last_true_card")
+                        else None
+                    )
+                    last_declaration = (
+                        tuple(state["last_declaration"])
+                        if state.get("last_declaration")
+                        else None
+                    )
                     is_cheat = last_true_card != last_declaration
                     to_take = new_state["pile"][-3:]
                     to_take.reverse()

@@ -49,7 +49,11 @@ def test_engine_acceleration_soundness():
         legal_d = tictactoe.get_legal_actions(state_d)
         assert legal_p == legal_d
 
-        if not legal_p or tictactoe.is_terminal(state_p) or tictactoe.is_terminal(state_d):
+        if (
+            not legal_p
+            or tictactoe.is_terminal(state_p)
+            or tictactoe.is_terminal(state_d)
+        ):
             break
 
         action = random.choice(legal_p)
@@ -110,4 +114,3 @@ def test_engine_acceleration_soundness():
         assert cheater.is_terminal(state_p) == cheater.is_terminal(state_d)
         assert cheater.get_reward(state_p, 0) == cheater.get_reward(state_d, 0)
         assert cheater.get_reward(state_p, 1) == cheater.get_reward(state_d, 1)
-

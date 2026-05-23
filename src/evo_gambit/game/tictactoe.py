@@ -171,36 +171,46 @@ class TicTacToeGame(BaseGame):
 
         return "\n".join(res)
 
-    def _check_win_localized(self, board: List[Optional[str]], symbol: str, action: int) -> bool:
+    def _check_win_localized(
+        self, board: List[Optional[str]], symbol: str, action: int
+    ) -> bool:
         size = 9
         win_len = 5
         r, c = divmod(action, size)
-        
+
         # Directions: (dr, dc)
         directions = [(0, 1), (1, 0), (1, 1), (1, -1)]
-        
+
         for dr, dc in directions:
             count = 1
-            
+
             # Positive step
             for step in range(1, win_len):
                 nr, nc = r + dr * step, c + dc * step
-                if 0 <= nr < size and 0 <= nc < size and board[nr * size + nc] == symbol:
+                if (
+                    0 <= nr < size
+                    and 0 <= nc < size
+                    and board[nr * size + nc] == symbol
+                ):
                     count += 1
                 else:
                     break
-                    
+
             # Negative step
             for step in range(1, win_len):
                 nr, nc = r - dr * step, c - dc * step
-                if 0 <= nr < size and 0 <= nc < size and board[nr * size + nc] == symbol:
+                if (
+                    0 <= nr < size
+                    and 0 <= nc < size
+                    and board[nr * size + nc] == symbol
+                ):
                     count += 1
                 else:
                     break
-                    
+
             if count >= win_len:
                 return True
-                
+
         return False
 
     def _check_win(self, board: List[Optional[str]], symbol: str) -> bool:

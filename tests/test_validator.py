@@ -234,4 +234,3 @@ def select_action(observation, legal_actions, engine, decision, memory):
         validator.dry_run(buggy_code)
     assert "Performance Error" in str(exc.value)
     assert "took too long to select an action" in str(exc.value)
-
