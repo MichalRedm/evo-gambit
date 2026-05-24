@@ -39,6 +39,7 @@ evo-gambit run [OPTIONS]
 - `--pop-size`, `-p` (INTEGER): Population size (default: `10`).
 - `--gens`, `-n` (INTEGER): Number of generations (default: `5`; defaults to `100,000` when `--max-tokens` is set and `--gens` is omitted).
 - `--max-tokens` (INTEGER): **Token-budget termination limit.** The run will stop cleanly at the next generation boundary once total tokens consumed reaches this value. Useful for benchmarking under a fixed token budget. Compatible with `--gens`; the run terminates at whichever limit is reached first.
+- `--seed-file` (TEXT): **Population Seeding.** Path to a strategy JSON file to include in the initial population. This allows the evolutionary algorithm to start with high-quality strategies (e.g., from a previous autoresearch run).
 - `--concurrency`, `-c` (INTEGER): Max concurrent LLM requests (default: `5`).
 - `--delay`, `-d` (FLOAT): Delay between requests in seconds (default: `0.0`).
 - `--elo-k` (FLOAT): Elo K-factor (default: `32.0`).
@@ -142,6 +143,7 @@ The `--max-tokens` flag is the recommended way to run **fair, apples-to-apples b
 Key behaviours:
 - Termination is checked at **generation/iteration boundaries only** — the algorithm always finishes its current unit of work cleanly before stopping.
 - The token budget is checked against `global_usage_tracker.total_tokens` (prompt + completion, including cache replays).
+- **Tight Budget Warnings**: The CLI will print a yellow warning if a tight token budget (e.g. < 50,000) is detected, suggesting a reduction in `--pop-size` to allow for more evolutionary depth.
 - A yellow warning is printed to the console when the run stops due to the token limit.
 - When `--max-tokens` is set but `--gens`/`--iters` is not, the iteration cap is automatically set to `100,000` so the token limit is the effective stopping criterion.
 

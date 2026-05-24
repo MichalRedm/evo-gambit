@@ -15,6 +15,7 @@ def select_action(observation: dict, legal_actions: list, engine: GameProxy, dec
   - `engine.apply_action(state, action)` -> NEW state dictionary
   - `engine.is_terminal(state)` -> bool
   - `engine.get_reward(state, player_id)` -> float
+  - `engine.get_all_lines()` -> list of winning cell indices (TicTacToe specific helper)
 - **`decision`**: A special object for storing the current best move.
 - **`memory`**: A dictionary that persists across all turns of a **single match**. Use it for opponent modeling and state tracking.
 
@@ -59,9 +60,11 @@ def select_action(state, legal_actions, engine, decision):
 All generated strategy code undergoes a rigorous validation process prior to compilation and tournament evaluation:
 1. **Formatting & Correction**: Automatically strips markdown fences and maps invalid LLM API calls (e.g., `decision.set()`, `decision.current = `) to standard `decision.update()`.
 2. **AST & Security Checks**: Rejects unsafe Python instructions:
-   - Prohibits dangerous imports (only `math`, `random`, `typing`, `collections`, and `itertools` are allowed).
-   - Blocks dangerous built-in functions (e.g. `eval`, `exec`, `open`, `compile`).
-3. **Static Type Safety**: Automatically maps game-specific observation models (`CheaterObservation`, `TicTacToeObservation`, `RPSObservation`) to the strategy signature and executes `mypy --strict-equality` to catch logical semantic type errors (such as boolean-string comparison mismatches).
+   - **Strict Module Whitelist**: Prohibits dangerous imports. ONLY `math`, `random`, `typing`, `collections`, and `itertools` are allowed. Attempting to `import time` or `import os` results in immediate disqualification.
+   - **Forbidden Builtins**: Blocks dangerous built-in functions (e.g. `eval`, `exec`, `open`, `compile`, `globals`, `locals`, `input`).
+3. **Static Type Safety**: Automatically maps game-specific observation models (`CheaterObservation`, `TicTacToeObservation`, `RPSObservation`) to the strategy signature and executes `mypy --strict-equality` to catch logical semantic type errors.
+   - **Float/Int Initialization**: LLMs are instructed to initialize ALL accumulators as floats (e.g., `score = 0.0`) to avoid `mypy` type mismatch errors during incremental updates.
+   - **Dict Access**: `observation` and child states are strictly dictionaries. Use string keys (e.g., `state["board"]`) instead of attribute access.
 4. **Multi-State Dynamic Dry-Run**: Compiles the strategy and dry-runs it against 3 distinct simulated game states (initial, mid-game, late-game). Validates that no runtime exceptions are raised and only legal moves are selected (using `ValidationDecision` to intercept and raise errors on illegal move selections).
 5. **LLM Self-Correction**: If any validation phase fails, the exact line-mapped diagnostics (syntax tracebacks, type mismatch details, or logic errors) are fed back to a self-correction retry loop (up to 3 retries) using Jinja2 prompts to automatically repair the strategy code before it is compilation-ready.
 

@@ -37,6 +37,11 @@ Benchmarking Evo-Gambit's algorithms (Evolutionary and Autoresearch) under fair 
 - [x] Refactored evolutionary engine mutation selection using Elo-tiers and birth-age stagnation to fix parent stagnation and enable macro-mutations.
 - [x] Documented GameProxy's full lookahead/simulation API in strategy templates, guiding LLM strategy generation to utilize forward-looking search combined with heuristics.
 - [x] Overhauled the CLI and logging system to separate high-level interactive progress visualizer (using Rich live progress indicators and styled console warnings) from detailed operational/developer logging (via log_file redirect). Implemented 'view' command for syntax-highlighted terminal strategy inspection.
+- [x] Refactored `GameProxy` and `StrategyTimeout` into a shared module for consistency across tournament and dry-run execution.
+- [x] Implemented `--seed-file` CLI flag for population seeding in evolutionary runs.
+- [x] Added `get_all_lines()` helper to TicTacToeGame to optimize LLM search efficiency.
+- [x] Hardened LLM prompts with strict security module whitelists and mypy-compatible type safety instructions.
+- [x] Integrated tight token budget warnings in the CLI to guide efficient parameter selection.
 - [ ] Implement persistent database for evolutionary history and strategy archiving.
 - [ ] Add support for multi-agent games and league-based evaluation.
 
