@@ -54,9 +54,11 @@ Code:
 
 ### Goal for this Iteration:
 {% if mutation_type == 'macro' %}
-This strategy's current implementation has plateaued. Identify the structural limitations in its code (e.g., static evaluation vs dynamic lookahead). Perform a deep architectural refactoring to overcome these limits while preserving the original strategic intent. You may introduce new paradigms from the Research Journal. Avoid past failed hypotheses.
+This strategy's current implementation has plateaued. Identify the structural limitations in its code (e.g., static evaluation vs dynamic lookahead). Perform a deep architectural refactoring to overcome these limits while preserving the original strategic intent.
 {% else %}
-This is a highly successful strategy. Do not change its core architecture. Optimize its logic, fix edge-case bugs, or tune its evaluation weights. Provide a clear explanation of what improvement you are trying to make. Avoid past failed hypotheses.
+This is a highly successful strategy. Do not change its core architecture. Optimize its logic, fix edge-case bugs, or tune its evaluation weights. Provide a clear explanation of what improvement you are trying to make.
 {% endif %}
+
+**CRITICAL MANDATE**: You MUST prioritize and integrate the "Lessons Learned" and "Successful Concepts" from our Global Research Journal into this mutation. These insights are hard-won from previous generations and represent the current "state-of-the-art" understanding of the game. Strictly avoid any approaches listed in "Failed Hypotheses".
 
 {% include 'base_strategy.j2' %}

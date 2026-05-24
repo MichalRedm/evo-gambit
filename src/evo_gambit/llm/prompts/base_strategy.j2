@@ -1,3 +1,9 @@
+### **CRITICAL: Security & Module Restrictions**
+- **NEVER** use `import time`, `import os`, `import sys`, `import subprocess`, or `import functools`.
+- **NEVER** use `eval()`, `exec()`, `open()`, `compile()`, `globals()`, `locals()`, or `input()`.
+- **ONLY** use standard utility modules: `math`, `random`, `typing`, `collections`, and `itertools`.
+- Any attempt to bypass these restrictions will result in immediate strategy disqualification.
+
 ## Strategy Implementation API
 
 Your task is to implement the `select_action(observation, legal_actions, engine, decision, memory)` function.
@@ -6,7 +12,7 @@ Your task is to implement the `select_action(observation, legal_actions, engine,
 `def select_action(observation: dict, legal_actions: list, engine: Any, decision: Decision, memory: dict) -> None`
 
 ### Arguments:
-- `observation` (dict): The current state of the game visible to you (see "Game Context" for structure).
+- `observation` (dict): The current state of the game visible to you (see "Game Context" for structure). **Treat this as a standard Python dictionary.**
 - `legal_actions` (list): A list of valid moves you can take right now.
 - `engine` (Any): The simulator proxy/game engine enabling forward-looking lookahead and state transitions. You can use it to simulate candidate move sequences. It provides the following methods:
     - `engine.get_legal_actions(state: dict) -> list`: Returns the list of legal moves available in the given state.
@@ -36,14 +42,14 @@ Your task is to implement the `select_action(observation, legal_actions, engine,
 - Do NOT include markdown code blocks (```python ... ```) in your code field, just the raw Python code.
 - Use standard Python 3.10+ features and libraries (e.g., `random`, `math`).
 
-### **Static Type-Checking Rules (CRITICAL for mypy compatibility):**
-- **Avoid Float/Int Mismatch:** Mypy is used to statically type-check your code. If you initialize a variable to an integer (e.g., `score = 0`) and later add a float to it (e.g., `score += 0.5`), mypy will raise an `Incompatible types in assignment (expression has type "float", variable has type "int")` error.
-- **Rule:** If any helper/score/accumulator variable can hold or accumulate float values, you MUST initialize it as a float (e.g., `score = 0.0` or `score: float = 0`).
-- **Helper Functions:** If you write any helper functions, make sure their accumulator and return types are fully consistent (e.g. initialize score accumulator as float if it adds/returns floats).
+### **Static Type-Checking & mypy Rules (CRITICAL)**:
+- **Avoid Float/Int Mismatch:** If you initialize a variable to an integer (e.g., `score = 0`) and later add a float to it (e.g., `score += 0.5`), mypy will fail. 
+- **Rule:** Initialize ALL accumulators/scores as floats (e.g., `score = 0.0`) if they might ever hold non-integer values.
+- **Dict vs Model:** The `observation` and child states are dictionaries. If you need to access fields, use string keys (e.g., `state["board"]`). Do NOT use attribute access (e.g., `state.board`).
+- **Function Type Hints:** If you define helper functions, use explicit type hints for arguments and return types to help mypy.
 
 ### **Strategy Naming Rules (CRITICAL):**
 - The `archetype_name` field MUST be a short (2–5 words), descriptive name in **Title Case** that describes what the strategy actually *does* — its core tactical idea.
 - Examples of good names: `"Greedy Resource Capture"`, `"Defensive Counter Play"`, `"Aggressive Tempo Rush"`, `"Positional Domination"`, `"Adaptive Threat Response"`.
 - **NEVER** use generic operator labels such as: `"Crossover Strategy"`, `"Mutated Strategy"`, `"Hybrid Play"`, `"Autoresearch Candidate"`, `"Balanced Play"` (unless truly balanced play is the actual tactic).
 - The name must be unique enough to distinguish this strategy from others at a glance.
-
