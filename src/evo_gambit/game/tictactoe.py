@@ -130,6 +130,37 @@ class TicTacToeGame(BaseGame):
         """Reconstruct a full GameState object from an observation dictionary."""
         return TicTacToeState.model_validate(observation)
 
+    def get_all_lines(self) -> List[List[int]]:
+        """
+        Precompute all possible winning lines of 5 on the 9x9 board.
+        Helpful for strategies to avoid recomputing this every turn.
+        """
+        size = 9
+        win_len = 5
+        lines = []
+
+        # Horizontal
+        for r in range(size):
+            for c in range(size - win_len + 1):
+                lines.append([r * size + c + i for i in range(win_len)])
+
+        # Vertical
+        for c in range(size):
+            for r in range(size - win_len + 1):
+                lines.append([(r + i) * size + c for i in range(win_len)])
+
+        # Diagonal down-right
+        for r in range(size - win_len + 1):
+            for c in range(size - win_len + 1):
+                lines.append([(r + i) * size + (c + i) for i in range(win_len)])
+
+        # Diagonal down-left
+        for r in range(size - win_len + 1):
+            for c in range(win_len - 1, size):
+                lines.append([(r + i) * size + (c - i) for i in range(win_len)])
+
+        return lines
+
     def get_rules(self) -> str:
         """Return a string describing the rules of the game and state structure."""
         return (
@@ -141,7 +172,9 @@ class TicTacToeGame(BaseGame):
             "Observation Dictionary Structure:\n"
             "- 'board': list of 81 strings ('X', 'O') or None.\n"
             "- 'current_player': integer (0 for X, 1 for O)\n"
-            "- 'history': list of cell indices in move order.\n"
+            "- 'history': list of cell indices in move order.\n\n"
+            "Engine Helpers (available via engine.get_all_lines()):\n"
+            "- engine.get_all_lines() -> List[List[int]]: returns precomputed indices of all possible 5-in-a-row lines.\n"
         )
 
     def render(self, state: TicTacToeState) -> str:
