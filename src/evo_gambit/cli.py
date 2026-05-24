@@ -305,7 +305,7 @@ async def async_run(
                 f"Consider reducing --pop-size (currently {_pop_size}) to allow for more evolutionary generations.[/yellow]"
             )
         elif not _pop_size:
-             console.print(
+            console.print(
                 f"[yellow]Warning: Token budget ({max_tokens:,}) is tight. "
                 "Ensure your unit costs are low to allow for sufficient iterations.[/yellow]"
             )
@@ -720,7 +720,7 @@ async def async_autoresearch(
                 f"Consider reducing --pop-size (currently {_pop_size}) to allow for more evolutionary generations.[/yellow]"
             )
         elif not _pop_size:
-             console.print(
+            console.print(
                 f"[yellow]Warning: Token budget ({max_tokens:,}) is tight. "
                 "Ensure your unit costs are low to allow for sufficient iterations.[/yellow]"
             )
