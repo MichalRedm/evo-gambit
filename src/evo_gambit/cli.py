@@ -141,6 +141,9 @@ def run(
     max_tokens: Optional[int] = typer.Option(
         None, "--max-tokens", help="Max tokens before termination"
     ),
+    seed_file: Optional[str] = typer.Option(
+        None, "--seed-file", help="Path to a strategy JSON file to seed the population"
+    ),
     concurrency: int = typer.Option(
         5, "--concurrency", "-c", help="Max concurrent LLM requests"
     ),
@@ -210,6 +213,7 @@ def run(
             pop_size,
             gens,
             max_tokens,
+            seed_file,
             concurrency,
             delay,
             elo_k_factor,
@@ -234,6 +238,7 @@ async def async_run(
     pop_size: int,
     gens: Optional[int],
     max_tokens: Optional[int],
+    seed_file: Optional[str],
     concurrency: int,
     delay: float,
     elo_k_factor: float,
@@ -290,6 +295,21 @@ async def async_run(
         with open(candidates_log_path, "a", encoding="utf-8") as f:
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
+    if max_tokens and max_tokens < 50000:
+        # Check pop_size if available (it is in async_run but not in async_autoresearch)
+        # Using locals() to check for pop_size existence
+        _pop_size = locals().get("pop_size")
+        if _pop_size and _pop_size > 4:
+            console.print(
+                f"[yellow]Warning: Token budget ({max_tokens:,}) is tight. "
+                f"Consider reducing --pop-size (currently {_pop_size}) to allow for more evolutionary generations.[/yellow]"
+            )
+        elif not _pop_size:
+             console.print(
+                f"[yellow]Warning: Token budget ({max_tokens:,}) is tight. "
+                "Ensure your unit costs are low to allow for sufficient iterations.[/yellow]"
+            )
+
     try:
         with Progress(
             SpinnerColumn(),
@@ -332,36 +352,58 @@ async def async_run(
             )
 
             # 3. Initial Population (LLM-based with dynamic concepts)
-            progress_callback("Brainstorming strategy concepts")
-            concepts = await operators.generate_concepts(n=pop_size)
+            initial_population = []
+            num_concepts = pop_size
 
-            progress_callback("Initializing initial population")
-            init_tasks = []
-            for c in concepts:
+            # Load seed if provided
+            if seed_file:
+                try:
+                    seed_cand = StrategyCandidate.load_json(seed_file)
+                    # Reset metadata for evolution
+                    seed_cand.generation = 0
+                    seed_cand.age = 0
+                    candidate_callback(seed_cand, origin="seed", status="valid")
+                    initial_population.append(seed_cand)
+                    num_concepts = max(0, pop_size - 1)
+                    console.print(
+                        f"[green]Loaded seed strategy: {seed_cand.archetype}[/green]"
+                    )
+                except Exception as e:
+                    console.print(f"[red]Error loading seed file: {e}[/red]")
 
-                async def init_with_callback(arch):
-                    try:
-                        res = await operators.initialize(archetype=arch)
-                        cand = StrategyCandidate(
-                            res.code,
-                            archetype=res.archetype_name,
-                            explanation=res.explanation,
-                        )
-                        candidate_callback(cand, origin="initial", status="valid")
-                        return cand
-                    except Exception as e:
-                        dummy = StrategyCandidate(
-                            "", archetype=arch, explanation=str(e)
-                        )
-                        candidate_callback(
-                            dummy, origin="initial", status="invalid", err=str(e)
-                        )
-                        return None
+            if num_concepts > 0:
+                progress_callback("Brainstorming strategy concepts")
+                concepts = await operators.generate_concepts(n=num_concepts)
 
-                init_tasks.append(init_with_callback(c))
+                progress_callback("Initializing initial population")
+                init_tasks = []
+                for c in concepts:
 
-            init_outputs = await asyncio.gather(*init_tasks)
-            population = [cand for cand in init_outputs if cand is not None]
+                    async def init_with_callback(arch):
+                        try:
+                            res = await operators.initialize(archetype=arch)
+                            cand = StrategyCandidate(
+                                res.code,
+                                archetype=res.archetype_name,
+                                explanation=res.explanation,
+                            )
+                            candidate_callback(cand, origin="initial", status="valid")
+                            return cand
+                        except Exception as e:
+                            dummy = StrategyCandidate(
+                                "", archetype=arch, explanation=str(e)
+                            )
+                            candidate_callback(
+                                dummy, origin="initial", status="invalid", err=str(e)
+                            )
+                            return None
+
+                    init_tasks.append(init_with_callback(c))
+
+                init_outputs = await asyncio.gather(*init_tasks)
+                initial_population.extend(
+                    [cand for cand in init_outputs if cand is not None]
+                )
 
             # 4. Setup Evaluator & Engine
             evaluator = StrategyEvaluator(
@@ -384,7 +426,7 @@ async def async_run(
             progress_callback("Starting evolution loop")
             final_population = await engine.evolve(
                 gens=gens,
-                initial_population=population,
+                initial_population=initial_population,
                 progress_callback=progress_callback,
                 candidate_callback=candidate_callback,
                 max_tokens=max_tokens,
@@ -667,6 +709,21 @@ async def async_autoresearch(
         }
         with open(candidates_log_path, "a", encoding="utf-8") as f:
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+    if max_tokens and max_tokens < 50000:
+        # Check pop_size if available (it is in async_run but not in async_autoresearch)
+        # Using locals() to check for pop_size existence
+        _pop_size = locals().get("pop_size")
+        if _pop_size and _pop_size > 4:
+            console.print(
+                f"[yellow]Warning: Token budget ({max_tokens:,}) is tight. "
+                f"Consider reducing --pop-size (currently {_pop_size}) to allow for more evolutionary generations.[/yellow]"
+            )
+        elif not _pop_size:
+             console.print(
+                f"[yellow]Warning: Token budget ({max_tokens:,}) is tight. "
+                "Ensure your unit costs are low to allow for sufficient iterations.[/yellow]"
+            )
 
     try:
         with Progress(
