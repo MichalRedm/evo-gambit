@@ -91,8 +91,8 @@ async def test_evolution_engine_callbacks():
     progress_calls = []
     candidate_calls = []
 
-    def progress_cb(description, best_elo=None):
-        progress_calls.append((description, best_elo))
+    def progress_cb(description, best_elo=None, best_name=None):
+        progress_calls.append((description, best_elo, best_name))
 
     def candidate_cb(candidate, origin, status, err=None):
         candidate_calls.append((candidate, origin, status, err))
@@ -114,8 +114,8 @@ async def test_evolution_engine_callbacks():
     # Assertions
     assert len(progress_calls) > 0
     # Generation and Completed Generation calls
-    assert any("Generation 1" in desc for desc, _ in progress_calls)
-    assert any("Completed Generation 1" in desc for desc, _ in progress_calls)
+    assert any("Generation 1" in desc for desc, _, _ in progress_calls)
+    assert any("Completed Generation 1" in desc for desc, _, _ in progress_calls)
 
     # Candidate callbacks should be invoked for crossover and mutation offspring
     assert len(candidate_calls) > 0
@@ -194,8 +194,8 @@ async def test_autoresearch_engine_callbacks():
     progress_calls = []
     candidate_calls = []
 
-    def progress_cb(description, best_elo=None):
-        progress_calls.append((description, best_elo))
+    def progress_cb(description, best_elo=None, best_name=None):
+        progress_calls.append((description, best_elo, best_name))
 
     def candidate_cb(candidate, origin, status, err=None):
         candidate_calls.append((candidate, origin, status, err))
@@ -207,8 +207,8 @@ async def test_autoresearch_engine_callbacks():
     # Verify callbacks
     assert best_strategy is not None
     assert len(progress_calls) > 0
-    assert any("Brainstormed initial hypotheses" in desc for desc, _ in progress_calls)
-    assert any("Iteration 1" in desc for desc, _ in progress_calls)
+    assert any("Brainstormed initial hypotheses" in desc for desc, _, _ in progress_calls)
+    assert any("Iteration 1" in desc for desc, _, _ in progress_calls)
 
     assert len(candidate_calls) > 0
     # Seed strategy candidate callback
