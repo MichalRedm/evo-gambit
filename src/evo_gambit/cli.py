@@ -25,6 +25,137 @@ app = typer.Typer(help="Evo-Gambit: Evolving game strategies using LLMs")
 console = Console(force_terminal=True)
 
 
+class Dashboard:
+    """Manages the Rich Live dashboard for a high-level overview of the evolution process."""
+
+    def __init__(self, game_key: str, model: str):
+        from rich.layout import Layout
+        from rich.live import Live
+        import time
+
+        self.game_key = game_key
+        self.model = model
+        self.start_time = time.time()
+        self.generation = "N/A"
+        self.best_elo = "N/A"
+        self.tokens = 0
+        self.requests = 0
+        self.journal = None
+        self.activities = []
+        self.current_action = "Initializing..."
+        self.best_strategy_name = "None"
+        
+        self.progress = Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            console=console,
+        )
+        self.task_id = self.progress.add_task("Initializing...", total=None)
+        
+        self.layout = self._create_layout()
+        self.live = Live(self.layout, console=console, refresh_per_second=4, screen=False)
+
+    def _create_layout(self):
+        from rich.layout import Layout
+        layout = Layout()
+        layout.split_column(
+            Layout(name="header", size=3),
+            Layout(name="body"),
+            Layout(name="footer", size=6),
+        )
+        layout["body"].split_row(
+            Layout(name="stats", ratio=1),
+            Layout(name="journal", ratio=2),
+        )
+        return layout
+
+    def update_stats(self, generation=None, best_elo=None, best_name=None):
+        if generation is not None:
+            self.generation = str(generation)
+        if best_elo is not None:
+            self.best_elo = f"{best_elo:.1f}"
+        if best_name is not None:
+            self.best_strategy_name = best_name
+        self.tokens = global_usage_tracker.total_tokens
+        self.requests = global_usage_tracker.total_requests
+
+    def log_activity(self, msg: str):
+        # Filter for high-signal messages
+        clean_msg = msg.split("\n")[0] # Only first line
+        self.activities.append(clean_msg)
+        if len(self.activities) > 8:
+            self.activities.pop(0)
+
+    def update_journal(self, journal):
+        self.journal = journal
+
+    def refresh_layout(self):
+        import time
+        elapsed = time.time() - self.start_time
+        
+        # Header
+        self.layout["header"].update(
+            Panel(
+                f"[bold blue]Evo-Gambit[/bold blue] | Game: [cyan]{self.game_key}[/cyan] | Model: [magenta]{self.model}[/magenta] | Elapsed: [yellow]{elapsed:.1f}s[/yellow]",
+                box=box.HORIZONTALS,
+            )
+        )
+        
+        # Stats Panel
+        stats_table = Table.grid(padding=(0, 1))
+        stats_table.add_column(style="bold cyan")
+        stats_table.add_column(style="magenta")
+        stats_table.add_row("Gen/Iter:", self.generation)
+        stats_table.add_row("Best Elo:", self.best_elo)
+        stats_table.add_row("Best Strat:", self.best_strategy_name[:25])
+        stats_table.add_row("Tokens:", f"{self.tokens:,}")
+        stats_table.add_row("Requests:", str(self.requests))
+        
+        self.layout["stats"].update(
+            Panel(stats_table, title="[bold]Status[/bold]", border_style="blue")
+        )
+        
+        # Journal Panel
+        journal_content = ""
+        if self.journal:
+            lessons = self.journal.lessons_learned[-3:] if self.journal.lessons_learned else []
+            ideas = self.journal.next_ideas_to_try[:3] if self.journal.next_ideas_to_try else []
+            
+            if lessons:
+                journal_content += "[bold green]Latest Lessons:[/bold green]\n"
+                for l in lessons:
+                    journal_content += f"• {l[:70]}...\n"
+            if ideas:
+                journal_content += "\n[bold cyan]Next Hypotheses:[/bold cyan]\n"
+                for i in ideas:
+                    journal_content += f"→ {i[:70]}...\n"
+        
+        if not journal_content:
+            journal_content = "[dim]No research journal data yet...[/dim]"
+            
+        self.layout["journal"].update(
+            Panel(journal_content, title="[bold]Research Journal[/bold]", border_style="cyan")
+        )
+        
+        # Footer (Activities + Progress)
+        activity_text = "\n".join(self.activities)
+        self.layout["footer"].update(
+            Panel(
+                f"{activity_text}\n\n{self.progress.get_renderable()}",
+                title="[bold]Activity[/bold]",
+                border_style="dim",
+            )
+        )
+
+    def start(self):
+        self.live.start()
+
+    def stop(self):
+        self.live.stop()
+
+
+_active_dashboard = None
+
 def configure_logging(log_file: Optional[str] = None, log_level: str = "INFO"):
     from loguru import logger
 
@@ -44,8 +175,12 @@ def configure_logging(log_file: Optional[str] = None, log_level: str = "INFO"):
             encoding="utf-8",
         )
 
-    # Configure clean, beautiful custom Rich console sink
+    # Configure clean, beautiful custom Rich console sink for Dashboard
     def custom_rich_sink(message):
+        global _active_dashboard
+        if not _active_dashboard:
+            return
+
         record = message.record
         msg = record["message"]
         level = record["level"].name
@@ -54,39 +189,42 @@ def configure_logging(log_file: Optional[str] = None, log_level: str = "INFO"):
             return
 
         if level == "ERROR":
-            console.print(f"[bold red]✗ ERROR: {msg}[/bold red]")
+            _active_dashboard.log_activity(f"[bold red]✗ ERROR: {msg}[/bold red]")
         elif level == "WARNING":
-            console.print(f"[bold yellow]⚠ WARNING: {msg}[/bold yellow]")
+            _active_dashboard.log_activity(f"[bold yellow]⚠ WARNING: {msg}[/bold yellow]")
         elif "New Best Strategy Found!" in msg or "New Best Strategy" in msg:
-            console.print(f"[bold green]★ {msg}[/bold green]")
+            _active_dashboard.log_activity(f"[bold green]★ {msg}[/bold green]")
         elif "Seed strategy rating established" in msg:
-            console.print(f"[bold green]🌱 {msg}[/bold green]")
+            _active_dashboard.log_activity(f"[bold green]🌱 {msg}[/bold green]")
         elif "Initialized strategy:" in msg:
-            console.print(f"[green]🚀 {msg}[/green]")
+            _active_dashboard.log_activity(f"[green]🚀 {msg}[/green]")
         elif "Crossover complete:" in msg:
-            console.print(f"[dim]🧬 {msg}[/dim]")
+            _active_dashboard.log_activity(f"[dim]🧬 {msg}[/dim]")
         elif "Mutation complete" in msg:
-            console.print(f"[dim]⚡ {msg}[/dim]")
+            _active_dashboard.log_activity(f"[dim]⚡ {msg}[/dim]")
+        elif "Starting Evolution" in msg or "Starting Autoresearch" in msg:
+            _active_dashboard.log_activity(f"[bold cyan]▶ {msg}[/bold cyan]")
+        elif "Evolution Complete" in msg or "Autoresearch Loop Complete" in msg:
+            _active_dashboard.log_activity(f"[bold green]🏁 {msg}[/bold green]")
         elif (
             "lessons learned" in msg.lower()
             or "hypotheses" in msg.lower()
             or "research journal" in msg.lower()
         ):
-            console.print(f"[cyan]💡 {msg}[/cyan]")
-        elif "validation failed" in msg.lower() or "self-correction" in msg.lower():
-            console.print(f"[yellow]⚠ {msg}[/yellow]")
+            # These are handled by the journal panel usually, but we can log them too
+            pass
         elif (
             "Evaluating candidate:" in msg
             or "Evaluating seed strategy" in msg
             or "Evaluating initial population" in msg
         ):
-            console.print(f"[cyan]📊 {msg}[/cyan]")
-        elif "Starting Evolution" in msg or "Starting Autoresearch" in msg:
-            console.print(f"[bold cyan]▶ {msg}[/bold cyan]")
-        elif "Evolution Complete" in msg or "Autoresearch Loop Complete" in msg:
-            console.print(f"[bold green]🏁 {msg}[/bold green]")
+             _active_dashboard.log_activity(f"[cyan]📊 {msg}[/cyan]")
         else:
-            console.print(f"[white]{msg}[/white]")
+            # Only log other info if it's short
+            if len(msg) < 100:
+                _active_dashboard.log_activity(f"[white]{msg}[/white]")
+
+        _active_dashboard.refresh_layout()
 
     logger.add(custom_rich_sink, level="INFO")
 
@@ -289,192 +427,185 @@ async def async_run(
         with open(candidates_log_path, "a", encoding="utf-8") as f:
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
-    if max_tokens and max_tokens < 50000:
-        # Check pop_size if available (it is in async_run but not in async_autoresearch)
-        # Using locals() to check for pop_size existence
-        _pop_size = locals().get("pop_size")
-        if _pop_size and _pop_size > 4:
-            console.print(
-                f"[yellow]Warning: Token budget ({max_tokens:,}) is tight. "
-                f"Consider reducing --pop-size (currently {_pop_size}) to allow for more evolutionary generations.[/yellow]"
-            )
-        elif not _pop_size:
-            console.print(
-                f"[yellow]Warning: Token budget ({max_tokens:,}) is tight. "
-                "Ensure your unit costs are low to allow for sufficient iterations.[/yellow]"
-            )
+    global _active_dashboard
+    _active_dashboard = Dashboard(game_key, model)
+    _active_dashboard.start()
 
+    final_population = []
     try:
-        with Progress(
-            SpinnerColumn(),
-            TextColumn("[progress.description]{task.description}"),
-            console=console,
-        ) as progress:
-            progress_task = progress.add_task(description="Initializing...", total=None)
+        current_description = "Initializing..."
+        last_best_elo = None
 
-            current_description = "Initializing..."
-            last_best_elo = None
-
-            def progress_callback(description: str, best_elo: Optional[float] = None):
-                nonlocal current_description, last_best_elo
-                current_description = description
-                if best_elo is not None:
-                    last_best_elo = best_elo
-                status = f"[bold cyan]▶ {current_description}[/bold cyan]"
-                if last_best_elo is not None:
-                    status += (
-                        f" | [bold green]Best Elo: {last_best_elo:.1f}[/bold green]"
-                    )
+        def progress_callback(description: str, best_elo: Optional[float] = None, best_name: Optional[str] = None):
+            nonlocal current_description, last_best_elo
+            current_description = description
+            if best_elo is not None:
+                last_best_elo = best_elo
+            
+            status = f"[bold cyan]▶ {current_description}[/bold cyan]"
+            if last_best_elo is not None:
                 status += (
-                    f" | [yellow]Tokens: {global_usage_tracker.total_tokens:,}[/yellow]"
+                    f" | [bold green]Best Elo: {last_best_elo:.1f}[/bold green]"
                 )
-                progress.update(progress_task, description=status)
-
-            # Update progress on every LLM usage update
-            global_usage_tracker.register_callback(
-                lambda _: progress_callback(current_description)
+            status += (
+                f" | [yellow]Tokens: {global_usage_tracker.total_tokens:,}[/yellow]"
             )
+            
+            _active_dashboard.update_stats(generation=current_description, best_elo=last_best_elo, best_name=best_name)
+            _active_dashboard.progress.update(_active_dashboard.task_id, description=status)
+            _active_dashboard.refresh_layout()
 
-            progress_callback("Setting up game")
+        # Update progress on every LLM usage update
+        global_usage_tracker.register_callback(
+            lambda _: progress_callback(current_description)
+        )
 
-            # 1. Setup Game
-            if game_key not in GAMES:
-                console.print(f"[red]Error: Game '{game_key}' not found.[/red]")
-                return
-            game_cls = GAMES[game_key]
-            game = game_cls()
+        progress_callback("Setting up game")
 
-            # 2. Setup LLM & Operators
-            llm = LLMProviderFactory.create(
-                provider_type="litellm",
-                model_name=model,
-                max_concurrency=concurrency,
-                request_delay=delay,
-            )
-            operators = LLMGeneticOperators(
-                llm=llm,
-                game_context=game.get_rules(),
-                game=game,
-                journal_dropout_rate=journal_dropout,
-                time_limit=time_limit,
-            )
+        # 1. Setup Game
+        if game_key not in GAMES:
+            _active_dashboard.log_activity(f"[red]Error: Game '{game_key}' not found.[/red]")
+            return
+        game_cls = GAMES[game_key]
+        game = game_cls()
 
-            # 3. Initial Population (LLM-based with dynamic concepts)
-            initial_population = []
-            num_concepts = pop_size
+        # 2. Setup LLM & Operators
+        llm = LLMProviderFactory.create(
+            provider_type="litellm",
+            model_name=model,
+            max_concurrency=concurrency,
+            request_delay=delay,
+        )
+        operators = LLMGeneticOperators(
+            llm=llm,
+            game_context=game.get_rules(),
+            game=game,
+            journal_dropout_rate=journal_dropout,
+            time_limit=time_limit,
+        )
 
-            # Load seed if provided
-            if seed_file:
-                try:
-                    seed_cand = StrategyCandidate.load_json(seed_file)
-                    # Reset metadata for evolution
-                    seed_cand.generation = 0
-                    seed_cand.age = 0
-                    candidate_callback(seed_cand, origin="seed", status="valid")
-                    initial_population.append(seed_cand)
-                    num_concepts = max(0, pop_size - 1)
-                    console.print(
-                        f"[green]Loaded seed strategy: {seed_cand.archetype}[/green]"
-                    )
-                except Exception as e:
-                    console.print(f"[red]Error loading seed file: {e}[/red]")
+        # 3. Initial Population (LLM-based with dynamic concepts)
+        initial_population = []
+        num_concepts = pop_size
 
-            if num_concepts > 0:
-                progress_callback("Brainstorming strategy concepts")
-                concepts = await operators.generate_concepts(n=num_concepts)
-
-                progress_callback("Initializing initial population")
-                init_tasks = []
-                for c in concepts:
-
-                    async def init_with_callback(arch):
-                        try:
-                            res = await operators.initialize(archetype=arch)
-                            cand = StrategyCandidate(
-                                res.code,
-                                archetype=res.archetype_name,
-                                explanation=res.explanation,
-                            )
-                            candidate_callback(cand, origin="initial", status="valid")
-                            return cand
-                        except Exception as e:
-                            dummy = StrategyCandidate(
-                                "", archetype=arch, explanation=str(e)
-                            )
-                            candidate_callback(
-                                dummy, origin="initial", status="invalid", err=str(e)
-                            )
-                            return None
-
-                    init_tasks.append(init_with_callback(c))
-
-                init_outputs = await asyncio.gather(*init_tasks)
-                initial_population.extend(
-                    [cand for cand in init_outputs if cand is not None]
+        # Load seed if provided
+        if seed_file:
+            try:
+                seed_cand = StrategyCandidate.load_json(seed_file)
+                # Reset metadata for evolution
+                seed_cand.generation = 0
+                seed_cand.age = 0
+                candidate_callback(seed_cand, origin="seed", status="valid")
+                initial_population.append(seed_cand)
+                num_concepts = max(0, pop_size - 1)
+                _active_dashboard.log_activity(
+                    f"[green]Loaded seed strategy: {seed_cand.archetype}[/green]"
                 )
+            except Exception as e:
+                _active_dashboard.log_activity(f"[red]Error loading seed file: {e}[/red]")
 
-            # 4. Setup Evaluator & Engine
-            evaluator = StrategyEvaluator(
-                game=game,
-                elo_k_factor=elo_k_factor,
-                anchor_elo=anchor_elo,
-                time_limit=time_limit,
+        if num_concepts > 0:
+            progress_callback("Brainstorming strategy concepts")
+            concepts = await operators.generate_concepts(n=num_concepts)
+
+            progress_callback("Initializing initial population")
+            init_tasks = []
+            for c in concepts:
+
+                async def init_with_callback(arch):
+                    try:
+                        res = await operators.initialize(archetype=arch)
+                        cand = StrategyCandidate(
+                            res.code,
+                            archetype=res.archetype_name,
+                            explanation=res.explanation,
+                        )
+                        candidate_callback(cand, origin="initial", status="valid")
+                        return cand
+                    except Exception as e:
+                        dummy = StrategyCandidate(
+                            "", archetype=arch, explanation=str(e)
+                        )
+                        candidate_callback(
+                            dummy, origin="initial", status="invalid", err=str(e)
+                        )
+                        return None
+
+                init_tasks.append(init_with_callback(c))
+
+            init_outputs = await asyncio.gather(*init_tasks)
+            initial_population.extend(
+                [cand for cand in init_outputs if cand is not None]
             )
-            engine = EvolutionEngine(
-                game=game,
-                operators=operators,
-                evaluator=evaluator,
-                population_size=pop_size,
-                hof_max_size=hof_max_size,
-                hof_num_all_time=hof_num_all_time,
-                max_concept_strikes=max_strikes,
+
+        # 4. Setup Evaluator & Engine
+        evaluator = StrategyEvaluator(
+            game=game,
+            elo_k_factor=elo_k_factor,
+            anchor_elo=anchor_elo,
+            time_limit=time_limit,
+        )
+        engine = EvolutionEngine(
+            game=game,
+            operators=operators,
+            evaluator=evaluator,
+            population_size=pop_size,
+            hof_max_size=hof_max_size,
+            hof_num_all_time=hof_num_all_time,
+            max_concept_strikes=max_strikes,
+        )
+        
+        # Link journal to dashboard
+        _active_dashboard.update_journal(engine.journal)
+
+        # 5. Evolve
+        progress_callback("Starting evolution loop")
+        final_population = await engine.evolve(
+            gens=gens,
+            initial_population=initial_population,
+            progress_callback=progress_callback,
+            candidate_callback=candidate_callback,
+            max_tokens=max_tokens,
+        )
+
+        # 6. Saving results
+        if save_best and final_population:
+            best = final_population[0]
+            save_path = os.path.join(game_save_dir, "best_strategy.json")
+            best.save_json(save_path)
+            _active_dashboard.log_activity(f"[green]Best strategy saved to {save_path}[/green]")
+
+        if save_hof and engine.hof.members:
+            for i, member in enumerate(engine.hof.members):
+                save_path = os.path.join(game_save_dir, "hof", f"strategy_{i}.json")
+                member.save_json(save_path)
+            _active_dashboard.log_activity(
+                f"[green]Hall of Fame ({len(engine.hof.members)} strategies) saved to {os.path.join(game_save_dir, 'hof')}[/green]"
             )
 
-            # 5. Evolve
-            progress_callback("Starting evolution loop")
-            final_population = await engine.evolve(
-                gens=gens,
-                initial_population=initial_population,
-                progress_callback=progress_callback,
-                candidate_callback=candidate_callback,
-                max_tokens=max_tokens,
-            )
-
-            # 6. Saving results
-            if save_best and final_population:
-                best = final_population[0]
-                save_path = os.path.join(game_save_dir, "best_strategy.json")
-                best.save_json(save_path)
-                console.print(f"[green]Best strategy saved to {save_path}[/green]")
-
-            if save_hof and engine.hof.members:
-                for i, member in enumerate(engine.hof.members):
-                    save_path = os.path.join(game_save_dir, "hof", f"strategy_{i}.json")
-                    member.save_json(save_path)
-                console.print(
-                    f"[green]Hall of Fame ({len(engine.hof.members)} strategies) saved to {os.path.join(game_save_dir, 'hof')}[/green]"
-                )
-
-            # 7. Results
-            if (
-                max_tokens is not None
-                and global_usage_tracker.total_tokens >= max_tokens
-            ):
-                console.print(
-                    f"\n[yellow]Termination triggered: Token limit of {max_tokens:,} reached or exceeded "
-                    f"(Used: {global_usage_tracker.total_tokens:,}).[/yellow]"
-                )
-            console.print("\n[bold green]Evolution Complete![/bold green]")
-            # Best strategy is the first member of the final population
-            if final_population:
-                best = final_population[0]
-                console.print(
-                    f"\n[bold]Best Strategy (Elo: {best.fitness.values[0]:.2f}):[/bold]"
-                )
-                console.print(best.code)
     finally:
-        # 7. Usage Stats
-        # Always show the table so the user sees the monitoring is active
+        if _active_dashboard:
+            _active_dashboard.stop()
+            _active_dashboard = None
+
+        # 7. Final Results
+        if (
+            max_tokens is not None
+            and global_usage_tracker.total_tokens >= max_tokens
+        ):
+            console.print(
+                f"\n[yellow]Termination triggered: Token limit of {max_tokens:,} reached or exceeded "
+                f"(Used: {global_usage_tracker.total_tokens:,}).[/yellow]"
+            )
+        console.print("\n[bold green]Evolution Complete![/bold green]")
+        if final_population:
+            best = final_population[0]
+            console.print(
+                f"\n[bold]Best Strategy (Elo: {best.fitness.values[0]:.2f}):[/bold]"
+            )
+            console.print(best.code)
+
+        # 8. Usage Stats
         table = Table(title="LLM Usage Statistics", box=box.ROUNDED)
         table.add_column("Metric", style="cyan")
         table.add_column("Value", style="magenta")
@@ -712,135 +843,131 @@ async def async_autoresearch(
         with open(candidates_log_path, "a", encoding="utf-8") as f:
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
-    if max_tokens and max_tokens < 50000:
-        # Check pop_size if available (it is in async_run but not in async_autoresearch)
-        # Using locals() to check for pop_size existence
-        _pop_size = locals().get("pop_size")
-        if _pop_size and _pop_size > 4:
-            console.print(
-                f"[yellow]Warning: Token budget ({max_tokens:,}) is tight. "
-                f"Consider reducing --pop-size (currently {_pop_size}) to allow for more evolutionary generations.[/yellow]"
-            )
-        elif not _pop_size:
-            console.print(
-                f"[yellow]Warning: Token budget ({max_tokens:,}) is tight. "
-                "Ensure your unit costs are low to allow for sufficient iterations.[/yellow]"
-            )
+    global _active_dashboard
+    _active_dashboard = Dashboard(game_key, model)
+    _active_dashboard.start()
 
+    best = None
     try:
-        with Progress(
-            SpinnerColumn(),
-            TextColumn("[progress.description]{task.description}"),
-            console=console,
-        ) as progress:
-            progress_task = progress.add_task(description="Initializing...", total=None)
+        current_description = "Initializing..."
+        last_best_elo = None
 
-            current_description = "Initializing..."
-            last_best_elo = None
-
-            def progress_callback(description: str, best_elo: Optional[float] = None):
-                nonlocal current_description, last_best_elo
-                current_description = description
-                if best_elo is not None:
-                    last_best_elo = best_elo
-                status = f"[bold cyan]▶ {current_description}[/bold cyan]"
-                if last_best_elo is not None:
-                    status += (
-                        f" | [bold green]Best Elo: {last_best_elo:.1f}[/bold green]"
-                    )
+        def progress_callback(description: str, best_elo: Optional[float] = None, best_name: Optional[str] = None):
+            nonlocal current_description, last_best_elo
+            current_description = description
+            if best_elo is not None:
+                last_best_elo = best_elo
+            
+            status = f"[bold cyan]▶ {current_description}[/bold cyan]"
+            if last_best_elo is not None:
                 status += (
-                    f" | [yellow]Tokens: {global_usage_tracker.total_tokens:,}[/yellow]"
+                    f" | [bold green]Best Elo: {last_best_elo:.1f}[/bold green]"
                 )
-                progress.update(progress_task, description=status)
-
-            # Update progress on every LLM usage update
-            global_usage_tracker.register_callback(
-                lambda _: progress_callback(current_description)
+            status += (
+                f" | [yellow]Tokens: {global_usage_tracker.total_tokens:,}[/yellow]"
             )
+            
+            _active_dashboard.update_stats(generation=current_description, best_elo=last_best_elo, best_name=best_name)
+            _active_dashboard.progress.update(_active_dashboard.task_id, description=status)
+            _active_dashboard.refresh_layout()
 
-            progress_callback("Setting up game")
+        # Update progress on every LLM usage update
+        global_usage_tracker.register_callback(
+            lambda _: progress_callback(current_description)
+        )
 
-            # 1. Setup Game
-            if game_key not in GAMES:
-                console.print(f"[red]Error: Game '{game_key}' not found.[/red]")
-                return
-            game_cls = GAMES[game_key]
-            game = game_cls()
+        progress_callback("Setting up game")
 
-            # 2. Setup LLM & Operators
-            llm = LLMProviderFactory.create(
-                provider_type="litellm",
-                model_name=model,
-                max_concurrency=concurrency,
-                request_delay=delay,
+        # 1. Setup Game
+        if game_key not in GAMES:
+            _active_dashboard.log_activity(f"[red]Error: Game '{game_key}' not found.[/red]")
+            return
+        game_cls = GAMES[game_key]
+        game = game_cls()
+
+        # 2. Setup LLM & Operators
+        llm = LLMProviderFactory.create(
+            provider_type="litellm",
+            model_name=model,
+            max_concurrency=concurrency,
+            request_delay=delay,
+        )
+
+        # Import operators dynamically
+        from evo_gambit.evolution.autoresearch import (
+            LLMAutoresearchOperators,
+            AutoresearchEngine,
+        )
+
+        operators = LLMAutoresearchOperators(
+            llm=llm,
+            game_context=game.get_rules(),
+            game=game,
+            journal_dropout_rate=journal_dropout,
+            time_limit=time_limit,
+        )
+
+        # 3. Setup Evaluator
+        evaluator = StrategyEvaluator(
+            game=game,
+            elo_k_factor=elo_k_factor,
+            anchor_elo=anchor_elo,
+            time_limit=time_limit,
+        )
+
+        # 4. Setup Engine
+        engine = AutoresearchEngine(
+            game=game,
+            operators=operators,
+            evaluator=evaluator,
+            hof_max_size=hof_max_size,
+            max_concept_strikes=max_strikes,
+        )
+        
+        # Link journal to dashboard
+        _active_dashboard.update_journal(engine.journal)
+
+        # 5. Run Autoresearch
+        progress_callback("Starting Autoresearch Loop")
+
+        best = await engine.search(
+            iters=iters,
+            progress_callback=progress_callback,
+            candidate_callback=candidate_callback,
+            max_tokens=max_tokens,
+        )
+
+        # 6. Save results
+        if save_best and best:
+            save_path = os.path.join(game_save_dir, "best_strategy.json")
+            best.save_json(save_path)
+            _active_dashboard.log_activity(f"[green]Best strategy saved to {save_path}[/green]")
+
+    finally:
+        if _active_dashboard:
+            _active_dashboard.stop()
+            _active_dashboard = None
+
+        # 7. Print Results
+        if (
+            max_tokens is not None
+            and global_usage_tracker.total_tokens >= max_tokens
+        ):
+            console.print(
+                f"\n[yellow]Termination triggered: Token limit of {max_tokens:,} reached or exceeded "
+                f"(Used: {global_usage_tracker.total_tokens:,}).[/yellow]"
             )
-
-            # Import operators dynamically
-            from evo_gambit.evolution.autoresearch import (
-                LLMAutoresearchOperators,
-                AutoresearchEngine,
+        console.print("\n[bold green]Autoresearch Loop Complete![/bold green]")
+        if best:
+            console.print(
+                f"\n[bold]Best Strategy (Elo: {best.fitness.values[0]:.2f}):[/bold]"
             )
+            console.print(best.code)
 
-            operators = LLMAutoresearchOperators(
-                llm=llm,
-                game_context=game.get_rules(),
-                game=game,
-                journal_dropout_rate=journal_dropout,
-                time_limit=time_limit,
-            )
+            # 8. Print Research Journal
+            console.print("\n[bold cyan]=== Final Research Journal ===[/bold cyan]")
 
-            # 3. Setup Evaluator
-            evaluator = StrategyEvaluator(
-                game=game,
-                elo_k_factor=elo_k_factor,
-                anchor_elo=anchor_elo,
-                time_limit=time_limit,
-            )
-
-            # 4. Setup Engine
-            engine = AutoresearchEngine(
-                game=game,
-                operators=operators,
-                evaluator=evaluator,
-                hof_max_size=hof_max_size,
-                max_concept_strikes=max_strikes,
-            )
-
-            # 5. Run Autoresearch
-            progress_callback("Starting Autoresearch Loop")
-
-            best = await engine.search(
-                iters=iters,
-                progress_callback=progress_callback,
-                candidate_callback=candidate_callback,
-                max_tokens=max_tokens,
-            )
-
-            # 6. Save results
-            if save_best and best:
-                save_path = os.path.join(game_save_dir, "best_strategy.json")
-                best.save_json(save_path)
-                console.print(f"[green]Best strategy saved to {save_path}[/green]")
-
-            # 7. Print Results
-            if (
-                max_tokens is not None
-                and global_usage_tracker.total_tokens >= max_tokens
-            ):
-                console.print(
-                    f"\n[yellow]Termination triggered: Token limit of {max_tokens:,} reached or exceeded "
-                    f"(Used: {global_usage_tracker.total_tokens:,}).[/yellow]"
-                )
-            console.print("\n[bold green]Autoresearch Loop Complete![/bold green]")
-            if best:
-                console.print(
-                    f"\n[bold]Best Strategy (Elo: {best.fitness.values[0]:.2f}):[/bold]"
-                )
-                console.print(best.code)
-
-                # 8. Print Research Journal
-                console.print("\n[bold cyan]=== Final Research Journal ===[/bold cyan]")
-
+            if engine and engine.journal:
                 table_lessons = Table(title="Lessons Learned", box=box.MINIMAL)
                 table_lessons.add_column("Insight", style="green")
                 for lesson in engine.journal.lessons_learned:
@@ -859,7 +986,6 @@ async def async_autoresearch(
                     table_success.add_row(success)
                 console.print(table_success)
 
-    finally:
         # 9. Usage Stats
         table = Table(title="LLM Usage Statistics", box=box.ROUNDED)
         table.add_column("Metric", style="cyan")

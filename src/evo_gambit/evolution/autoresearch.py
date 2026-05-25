@@ -234,8 +234,13 @@ class AutoresearchEngine:
                 if self.best_strategy and self.best_strategy.fitness.valid
                 else None
             )
+            best_name = (
+                self.best_strategy.archetype
+                if self.best_strategy
+                else None
+            )
             if progress_callback:
-                progress_callback(f"Iteration {i + 1}/{iters}", best_elo=best_elo)
+                progress_callback(f"Iteration {i + 1}/{iters}", best_elo=best_elo, best_name=best_name)
             logger.info(desc)
 
             # A. Generate new candidate
@@ -396,9 +401,14 @@ class AutoresearchEngine:
                 if self.best_strategy and self.best_strategy.fitness.valid
                 else None
             )
+            best_name = (
+                self.best_strategy.archetype
+                if self.best_strategy
+                else None
+            )
             if progress_callback:
                 progress_callback(
-                    f"Completed Iteration {i + 1}/{iters}", best_elo=best_elo
+                    f"Completed Iteration {i + 1}/{iters}", best_elo=best_elo, best_name=best_name
                 )
 
         # Return final best strategy
