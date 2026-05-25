@@ -322,7 +322,9 @@ async def async_run(
                     last_best_elo = best_elo
                 status = f"[bold cyan]▶ {current_description}[/bold cyan]"
                 if last_best_elo is not None:
-                    status += f" | [bold green]Best Elo: {last_best_elo:.1f}[/bold green]"
+                    status += (
+                        f" | [bold green]Best Elo: {last_best_elo:.1f}[/bold green]"
+                    )
                 status += (
                     f" | [yellow]Tokens: {global_usage_tracker.total_tokens:,}[/yellow]"
                 )
@@ -743,7 +745,9 @@ async def async_autoresearch(
                     last_best_elo = best_elo
                 status = f"[bold cyan]▶ {current_description}[/bold cyan]"
                 if last_best_elo is not None:
-                    status += f" | [bold green]Best Elo: {last_best_elo:.1f}[/bold green]"
+                    status += (
+                        f" | [bold green]Best Elo: {last_best_elo:.1f}[/bold green]"
+                    )
                 status += (
                     f" | [yellow]Tokens: {global_usage_tracker.total_tokens:,}[/yellow]"
                 )
