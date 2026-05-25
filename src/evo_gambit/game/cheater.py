@@ -59,7 +59,7 @@ class CheaterGame(BaseGame):
         if isinstance(state, dict):
             if state.get("winner") is not None:
                 return []
-            
+
             if state.get("turn", 0) >= self.max_turns:
                 return []
 
@@ -166,7 +166,9 @@ class CheaterGame(BaseGame):
                 else None,
                 "turn": new_turn,
                 "history": new_history,
-                "metadata": state.get("metadata", {}).copy() if state.get("metadata") else {},
+                "metadata": state.get("metadata", {}).copy()
+                if state.get("metadata")
+                else {},
             }
 
             if action["type"] == "draw":
@@ -345,7 +347,10 @@ class CheaterGame(BaseGame):
 
     def is_terminal(self, state: CheaterState) -> bool:
         if isinstance(state, dict):
-            return state.get("winner") is not None or state.get("turn", 0) >= self.max_turns
+            return (
+                state.get("winner") is not None
+                or state.get("turn", 0) >= self.max_turns
+            )
         return state.winner is not None or state.turn >= self.max_turns
 
     def get_reward(self, state: CheaterState, player_id: int) -> float:
@@ -353,7 +358,7 @@ class CheaterGame(BaseGame):
             winner = state.get("winner")
             if winner is not None:
                 return 1.0 if winner == player_id else -1.0
-            
+
             # If game ended due to turn limit, compare hand sizes
             if state.get("turn", 0) >= self.max_turns:
                 h0 = len(state["hands"][0])
@@ -367,7 +372,7 @@ class CheaterGame(BaseGame):
 
         if state.winner is not None:
             return 1.0 if state.winner == player_id else -1.0
-        
+
         # If game ended due to turn limit, compare hand sizes
         if state.turn >= self.max_turns:
             h0 = len(state.hands[0])
@@ -377,7 +382,7 @@ class CheaterGame(BaseGame):
             elif h1 < h0:
                 return 1.0 if player_id == 1 else -1.0
             return 0.0
-            
+
         return 0.0
 
     def get_observation(self, state: CheaterState, player_id: int) -> dict:
