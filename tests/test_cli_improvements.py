@@ -207,7 +207,9 @@ async def test_autoresearch_engine_callbacks():
     # Verify callbacks
     assert best_strategy is not None
     assert len(progress_calls) > 0
-    assert any("Brainstormed initial hypotheses" in desc for desc, _, _ in progress_calls)
+    assert any(
+        "Brainstormed initial hypotheses" in desc for desc, _, _ in progress_calls
+    )
     assert any("Iteration 1" in desc for desc, _, _ in progress_calls)
 
     assert len(candidate_calls) > 0
