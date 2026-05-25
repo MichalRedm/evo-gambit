@@ -312,14 +312,26 @@ async def async_run(
         ) as progress:
             progress_task = progress.add_task(description="Initializing...", total=None)
 
+            current_description = "Initializing..."
+            last_best_elo = None
+
             def progress_callback(description: str, best_elo: Optional[float] = None):
-                status = f"[bold cyan]▶ {description}[/bold cyan]"
+                nonlocal current_description, last_best_elo
+                current_description = description
                 if best_elo is not None:
-                    status += f" | [bold green]Best Elo: {best_elo:.1f}[/bold green]"
+                    last_best_elo = best_elo
+                status = f"[bold cyan]▶ {current_description}[/bold cyan]"
+                if last_best_elo is not None:
+                    status += f" | [bold green]Best Elo: {last_best_elo:.1f}[/bold green]"
                 status += (
                     f" | [yellow]Tokens: {global_usage_tracker.total_tokens:,}[/yellow]"
                 )
                 progress.update(progress_task, description=status)
+
+            # Update progress on every LLM usage update
+            global_usage_tracker.register_callback(
+                lambda _: progress_callback(current_description)
+            )
 
             progress_callback("Setting up game")
 
@@ -721,14 +733,26 @@ async def async_autoresearch(
         ) as progress:
             progress_task = progress.add_task(description="Initializing...", total=None)
 
+            current_description = "Initializing..."
+            last_best_elo = None
+
             def progress_callback(description: str, best_elo: Optional[float] = None):
-                status = f"[bold cyan]▶ {description}[/bold cyan]"
+                nonlocal current_description, last_best_elo
+                current_description = description
                 if best_elo is not None:
-                    status += f" | [bold green]Best Elo: {best_elo:.1f}[/bold green]"
+                    last_best_elo = best_elo
+                status = f"[bold cyan]▶ {current_description}[/bold cyan]"
+                if last_best_elo is not None:
+                    status += f" | [bold green]Best Elo: {last_best_elo:.1f}[/bold green]"
                 status += (
                     f" | [yellow]Tokens: {global_usage_tracker.total_tokens:,}[/yellow]"
                 )
                 progress.update(progress_task, description=status)
+
+            # Update progress on every LLM usage update
+            global_usage_tracker.register_callback(
+                lambda _: progress_callback(current_description)
+            )
 
             progress_callback("Setting up game")
 
