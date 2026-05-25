@@ -304,13 +304,11 @@ class EvolutionEngine:
                 if self.population and self.population[0].fitness.valid
                 else None
             )
-            best_name = (
-                self.population[0].archetype
-                if self.population
-                else None
-            )
+            best_name = self.population[0].archetype if self.population else None
             if progress_callback:
-                progress_callback(f"Generation {g + 1}/{gens}", best_elo=best_elo, best_name=best_name)
+                progress_callback(
+                    f"Generation {g + 1}/{gens}", best_elo=best_elo, best_name=best_name
+                )
             logger.info(desc)
 
             population = await self.evolve_generation(
@@ -323,14 +321,12 @@ class EvolutionEngine:
                 if self.population and self.population[0].fitness.valid
                 else None
             )
-            best_name = (
-                self.population[0].archetype
-                if self.population
-                else None
-            )
+            best_name = self.population[0].archetype if self.population else None
             if progress_callback:
                 progress_callback(
-                    f"Completed Generation {g + 1}/{gens}", best_elo=best_elo, best_name=best_name
+                    f"Completed Generation {g + 1}/{gens}",
+                    best_elo=best_elo,
+                    best_name=best_name,
                 )
 
         return population if population is not None else []

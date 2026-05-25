@@ -29,7 +29,6 @@ class Dashboard:
     """Manages the Rich Live dashboard for a high-level overview of the evolution process."""
 
     def __init__(self, game_key: str, model: str):
-        from rich.layout import Layout
         from rich.live import Live
         import time
 
@@ -44,19 +43,22 @@ class Dashboard:
         self.activities = []
         self.current_action = "Initializing..."
         self.best_strategy_name = "None"
-        
+
         self.progress = Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
             console=console,
         )
         self.task_id = self.progress.add_task("Initializing...", total=None)
-        
+
         self.layout = self._create_layout()
-        self.live = Live(self.layout, console=console, refresh_per_second=4, screen=False)
+        self.live = Live(
+            self.layout, console=console, refresh_per_second=4, screen=False
+        )
 
     def _create_layout(self):
         from rich.layout import Layout
+
         layout = Layout()
         layout.split_column(
             Layout(name="header", size=3),
@@ -81,7 +83,7 @@ class Dashboard:
 
     def log_activity(self, msg: str):
         # Filter for high-signal messages
-        clean_msg = msg.split("\n")[0] # Only first line
+        clean_msg = msg.split("\n")[0]  # Only first line
         self.activities.append(clean_msg)
         if len(self.activities) > 8:
             self.activities.pop(0)
@@ -91,8 +93,9 @@ class Dashboard:
 
     def refresh_layout(self):
         import time
+
         elapsed = time.time() - self.start_time
-        
+
         # Header
         self.layout["header"].update(
             Panel(
@@ -100,7 +103,7 @@ class Dashboard:
                 box=box.HORIZONTALS,
             )
         )
-        
+
         # Stats Panel
         stats_table = Table.grid(padding=(0, 1))
         stats_table.add_column(style="bold cyan")
@@ -110,33 +113,45 @@ class Dashboard:
         stats_table.add_row("Best Strat:", self.best_strategy_name[:25])
         stats_table.add_row("Tokens:", f"{self.tokens:,}")
         stats_table.add_row("Requests:", str(self.requests))
-        
+
         self.layout["stats"].update(
             Panel(stats_table, title="[bold]Status[/bold]", border_style="blue")
         )
-        
+
         # Journal Panel
         journal_content = ""
         if self.journal:
-            lessons = self.journal.lessons_learned[-3:] if self.journal.lessons_learned else []
-            ideas = self.journal.next_ideas_to_try[:3] if self.journal.next_ideas_to_try else []
-            
+            lessons = (
+                self.journal.lessons_learned[-3:]
+                if self.journal.lessons_learned
+                else []
+            )
+            ideas = (
+                self.journal.next_ideas_to_try[:3]
+                if self.journal.next_ideas_to_try
+                else []
+            )
+
             if lessons:
                 journal_content += "[bold green]Latest Lessons:[/bold green]\n"
-                for l in lessons:
-                    journal_content += f"• {l[:70]}...\n"
+                for lesson in lessons:
+                    journal_content += f"• {lesson[:70]}...\n"
             if ideas:
                 journal_content += "\n[bold cyan]Next Hypotheses:[/bold cyan]\n"
                 for i in ideas:
                     journal_content += f"→ {i[:70]}...\n"
-        
+
         if not journal_content:
             journal_content = "[dim]No research journal data yet...[/dim]"
-            
+
         self.layout["journal"].update(
-            Panel(journal_content, title="[bold]Research Journal[/bold]", border_style="cyan")
+            Panel(
+                journal_content,
+                title="[bold]Research Journal[/bold]",
+                border_style="cyan",
+            )
         )
-        
+
         # Footer (Activities + Progress)
         activity_text = "\n".join(self.activities)
         self.layout["footer"].update(
@@ -155,6 +170,7 @@ class Dashboard:
 
 
 _active_dashboard = None
+
 
 def configure_logging(log_file: Optional[str] = None, log_level: str = "INFO"):
     from loguru import logger
@@ -191,7 +207,9 @@ def configure_logging(log_file: Optional[str] = None, log_level: str = "INFO"):
         if level == "ERROR":
             _active_dashboard.log_activity(f"[bold red]✗ ERROR: {msg}[/bold red]")
         elif level == "WARNING":
-            _active_dashboard.log_activity(f"[bold yellow]⚠ WARNING: {msg}[/bold yellow]")
+            _active_dashboard.log_activity(
+                f"[bold yellow]⚠ WARNING: {msg}[/bold yellow]"
+            )
         elif "New Best Strategy Found!" in msg or "New Best Strategy" in msg:
             _active_dashboard.log_activity(f"[bold green]★ {msg}[/bold green]")
         elif "Seed strategy rating established" in msg:
@@ -218,7 +236,7 @@ def configure_logging(log_file: Optional[str] = None, log_level: str = "INFO"):
             or "Evaluating seed strategy" in msg
             or "Evaluating initial population" in msg
         ):
-             _active_dashboard.log_activity(f"[cyan]📊 {msg}[/cyan]")
+            _active_dashboard.log_activity(f"[cyan]📊 {msg}[/cyan]")
         else:
             # Only log other info if it's short
             if len(msg) < 100:
@@ -436,23 +454,31 @@ async def async_run(
         current_description = "Initializing..."
         last_best_elo = None
 
-        def progress_callback(description: str, best_elo: Optional[float] = None, best_name: Optional[str] = None):
+        def progress_callback(
+            description: str,
+            best_elo: Optional[float] = None,
+            best_name: Optional[str] = None,
+        ):
             nonlocal current_description, last_best_elo
             current_description = description
             if best_elo is not None:
                 last_best_elo = best_elo
-            
+
             status = f"[bold cyan]▶ {current_description}[/bold cyan]"
             if last_best_elo is not None:
-                status += (
-                    f" | [bold green]Best Elo: {last_best_elo:.1f}[/bold green]"
-                )
+                status += f" | [bold green]Best Elo: {last_best_elo:.1f}[/bold green]"
             status += (
                 f" | [yellow]Tokens: {global_usage_tracker.total_tokens:,}[/yellow]"
             )
-            
-            _active_dashboard.update_stats(generation=current_description, best_elo=last_best_elo, best_name=best_name)
-            _active_dashboard.progress.update(_active_dashboard.task_id, description=status)
+
+            _active_dashboard.update_stats(
+                generation=current_description,
+                best_elo=last_best_elo,
+                best_name=best_name,
+            )
+            _active_dashboard.progress.update(
+                _active_dashboard.task_id, description=status
+            )
             _active_dashboard.refresh_layout()
 
         # Update progress on every LLM usage update
@@ -464,7 +490,9 @@ async def async_run(
 
         # 1. Setup Game
         if game_key not in GAMES:
-            _active_dashboard.log_activity(f"[red]Error: Game '{game_key}' not found.[/red]")
+            _active_dashboard.log_activity(
+                f"[red]Error: Game '{game_key}' not found.[/red]"
+            )
             return
         game_cls = GAMES[game_key]
         game = game_cls()
@@ -502,7 +530,9 @@ async def async_run(
                     f"[green]Loaded seed strategy: {seed_cand.archetype}[/green]"
                 )
             except Exception as e:
-                _active_dashboard.log_activity(f"[red]Error loading seed file: {e}[/red]")
+                _active_dashboard.log_activity(
+                    f"[red]Error loading seed file: {e}[/red]"
+                )
 
         if num_concepts > 0:
             progress_callback("Brainstorming strategy concepts")
@@ -554,7 +584,7 @@ async def async_run(
             hof_num_all_time=hof_num_all_time,
             max_concept_strikes=max_strikes,
         )
-        
+
         # Link journal to dashboard
         _active_dashboard.update_journal(engine.journal)
 
@@ -573,7 +603,9 @@ async def async_run(
             best = final_population[0]
             save_path = os.path.join(game_save_dir, "best_strategy.json")
             best.save_json(save_path)
-            _active_dashboard.log_activity(f"[green]Best strategy saved to {save_path}[/green]")
+            _active_dashboard.log_activity(
+                f"[green]Best strategy saved to {save_path}[/green]"
+            )
 
         if save_hof and engine.hof.members:
             for i, member in enumerate(engine.hof.members):
@@ -589,10 +621,7 @@ async def async_run(
             _active_dashboard = None
 
         # 7. Final Results
-        if (
-            max_tokens is not None
-            and global_usage_tracker.total_tokens >= max_tokens
-        ):
+        if max_tokens is not None and global_usage_tracker.total_tokens >= max_tokens:
             console.print(
                 f"\n[yellow]Termination triggered: Token limit of {max_tokens:,} reached or exceeded "
                 f"(Used: {global_usage_tracker.total_tokens:,}).[/yellow]"
@@ -852,23 +881,31 @@ async def async_autoresearch(
         current_description = "Initializing..."
         last_best_elo = None
 
-        def progress_callback(description: str, best_elo: Optional[float] = None, best_name: Optional[str] = None):
+        def progress_callback(
+            description: str,
+            best_elo: Optional[float] = None,
+            best_name: Optional[str] = None,
+        ):
             nonlocal current_description, last_best_elo
             current_description = description
             if best_elo is not None:
                 last_best_elo = best_elo
-            
+
             status = f"[bold cyan]▶ {current_description}[/bold cyan]"
             if last_best_elo is not None:
-                status += (
-                    f" | [bold green]Best Elo: {last_best_elo:.1f}[/bold green]"
-                )
+                status += f" | [bold green]Best Elo: {last_best_elo:.1f}[/bold green]"
             status += (
                 f" | [yellow]Tokens: {global_usage_tracker.total_tokens:,}[/yellow]"
             )
-            
-            _active_dashboard.update_stats(generation=current_description, best_elo=last_best_elo, best_name=best_name)
-            _active_dashboard.progress.update(_active_dashboard.task_id, description=status)
+
+            _active_dashboard.update_stats(
+                generation=current_description,
+                best_elo=last_best_elo,
+                best_name=best_name,
+            )
+            _active_dashboard.progress.update(
+                _active_dashboard.task_id, description=status
+            )
             _active_dashboard.refresh_layout()
 
         # Update progress on every LLM usage update
@@ -880,7 +917,9 @@ async def async_autoresearch(
 
         # 1. Setup Game
         if game_key not in GAMES:
-            _active_dashboard.log_activity(f"[red]Error: Game '{game_key}' not found.[/red]")
+            _active_dashboard.log_activity(
+                f"[red]Error: Game '{game_key}' not found.[/red]"
+            )
             return
         game_cls = GAMES[game_key]
         game = game_cls()
@@ -923,7 +962,7 @@ async def async_autoresearch(
             hof_max_size=hof_max_size,
             max_concept_strikes=max_strikes,
         )
-        
+
         # Link journal to dashboard
         _active_dashboard.update_journal(engine.journal)
 
@@ -941,7 +980,9 @@ async def async_autoresearch(
         if save_best and best:
             save_path = os.path.join(game_save_dir, "best_strategy.json")
             best.save_json(save_path)
-            _active_dashboard.log_activity(f"[green]Best strategy saved to {save_path}[/green]")
+            _active_dashboard.log_activity(
+                f"[green]Best strategy saved to {save_path}[/green]"
+            )
 
     finally:
         if _active_dashboard:
@@ -949,10 +990,7 @@ async def async_autoresearch(
             _active_dashboard = None
 
         # 7. Print Results
-        if (
-            max_tokens is not None
-            and global_usage_tracker.total_tokens >= max_tokens
-        ):
+        if max_tokens is not None and global_usage_tracker.total_tokens >= max_tokens:
             console.print(
                 f"\n[yellow]Termination triggered: Token limit of {max_tokens:,} reached or exceeded "
                 f"(Used: {global_usage_tracker.total_tokens:,}).[/yellow]"
