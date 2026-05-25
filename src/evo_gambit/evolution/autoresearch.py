@@ -253,12 +253,17 @@ class AutoresearchEngine:
                 )
             except Exception as e:
                 logger.error(f"Candidate generation failed: {e}. Skipping iteration.")
+                
+                # POP current idea if it failed generation, to prevent infinite loop
+                if self.journal.next_ideas_to_try:
+                    failed_idea = self.journal.next_ideas_to_try.pop(0)
+                    logger.warning(f"Removing failed hypothesis from queue: {failed_idea}")
+                    self.journal.failed_hypotheses.append(f"{failed_idea} (Generation Failed: {e})")
+
                 if candidate_callback:
                     dummy = StrategyCandidate(
                         "",
-                        archetype=self.journal.next_ideas_to_try[0][:50]
-                        if self.journal.next_ideas_to_try
-                        else "Autoresearch Candidate",
+                        archetype="Generation Failure",
                         explanation=f"Candidate generation failed: {e}",
                         generation=i + 1,
                     )
