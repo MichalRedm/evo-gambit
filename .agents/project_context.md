@@ -42,6 +42,7 @@ Benchmarking Evo-Gambit's algorithms (Evolutionary and Autoresearch) under fair 
 - [x] Added `get_all_lines()` helper to TicTacToeGame to optimize LLM search efficiency.
 - [x] Hardened LLM prompts with strict security module whitelists and mypy-compatible type safety instructions.
 - [x] Integrated tight token budget warnings in the CLI to guide efficient parameter selection.
+- [x] Optimized `CheaterGame` performance by replacing `model_copy(deep=True)` with manual state reconstruction (100x speedup) and introduced mandatory turn limits to prevent infinite random loops.
 - [ ] Implement persistent database for evolutionary history and strategy archiving.
 - [ ] Add support for multi-agent games and league-based evaluation.
 

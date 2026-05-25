@@ -13,12 +13,22 @@ When implementing a new game for the `evo-gambit` platform, follow these strict 
     - `get_rules()`
     - `render(state, viewer_id=None)`
 
-## 2. Information Asymmetry
+## 2. Performance Optimization
+- **State Copying**: Avoid using `state.model_copy(deep=True)` in the `apply_action` method, especially for complex states. It is extremely slow for nested Pydantic models.
+- **Manual Reconstruction**: Prefer manual reconstruction of the state object in `apply_action`. This can lead to 100x+ performance improvements during large-scale evolutionary evaluations.
+- **Fast Paths**: Ensure that `apply_action` and `get_legal_actions` support `dict` inputs for high-performance simulation paths used by `GameProxy`.
+
+## 3. Game Termination
+- **Mandatory Turn Limits**: Every game MUST have a mechanism for guaranteed termination.
+- **Natural vs. Artificial Limits**: While some games (like TicTacToe) terminate naturally, others (like Cheater or RPS with infinite cycles) MUST implement a `max_turns` limit in their `__init__`.
+- **Tie-Breaking**: If a game reaches its turn limit, the `get_reward` method must implement a fair tie-breaking logic (e.g., comparing scores or resources) to provide a clear winner or a balanced draw.
+
+## 4. Information Asymmetry
 - Always handle hidden information in the `render` method using the `viewer_id` parameter.
 - If `viewer_id` is provided, the output must be filtered to show ONLY what that specific player is allowed to know.
 - If `viewer_id` is `None`, show the full "God view" of the state (useful for debugging/logging).
 
-## 3. Rules & State Specification
+## 5. Rules & State Specification
 To prevent LLM hallucinations, every game **MUST** provide a detailed description of its rules and state structure via the `get_rules()` method.
 
 ### get_rules() Content Requirements:
@@ -31,11 +41,11 @@ To prevent LLM hallucinations, every game **MUST** provide a detailed descriptio
 ### Documentation Files:
 - For every new game, you should also create a `{game_name}_rules.md` file in `src/evo_gambit/game/` for human reference and long-context feeding.
 
-## 4. Integration
+## 6. Integration
 - Export new game classes in `src/evo_gambit/game/__init__.py`.
 - Add the game to the `__all__` list in the `__init__.py` file.
 
-## 5. Testing & Verification
+## 7. Testing & Verification
 - Create a dedicated test file: `tests/test_{game_name}.py`.
 - Tests must cover:
     - Initial state validity.

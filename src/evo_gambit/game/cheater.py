@@ -31,9 +31,10 @@ class CheaterGame(BaseGame):
     - First to 0 cards wins.
     """
 
-    def __init__(self, seed: Optional[int] = None):
+    def __init__(self, seed: Optional[int] = None, max_turns: int = 1000):
         if seed is not None:
             random.seed(seed)
+        self.max_turns = max_turns
 
     def get_initial_state(self) -> CheaterState:
         deck = [(v, c) for v in range(9, 15) for c in range(4)]
@@ -57,6 +58,9 @@ class CheaterGame(BaseGame):
     def get_legal_actions(self, state: CheaterState) -> List[Dict[str, Any]]:
         if isinstance(state, dict):
             if state.get("winner") is not None:
+                return []
+            
+            if state.get("turn", 0) >= self.max_turns:
                 return []
 
             if state.get("pending_check", False):
@@ -92,7 +96,7 @@ class CheaterGame(BaseGame):
 
             return actions
 
-        if state.winner is not None:
+        if state.winner is not None or state.turn >= self.max_turns:
             return []
 
         if state.pending_check:
@@ -162,7 +166,7 @@ class CheaterGame(BaseGame):
                 else None,
                 "turn": new_turn,
                 "history": new_history,
-                "metadata": state.get("metadata", {}),
+                "metadata": state.get("metadata", {}).copy() if state.get("metadata") else {},
             }
 
             if action["type"] == "draw":
@@ -249,9 +253,20 @@ class CheaterGame(BaseGame):
 
             return new_state  # type: ignore
 
-        new_state = state.model_copy(deep=True)
-        new_state.history.append(action)
-        new_state.turn += 1
+        # Optimized manual copy for CheaterState object
+        new_state = CheaterState(
+            hands=[list(h) for h in state.hands],
+            pile=list(state.pile),
+            last_declaration=state.last_declaration,
+            current_player=state.current_player,
+            pending_check=state.pending_check,
+            winner=state.winner,
+            last_move_player=state.last_move_player,
+            last_true_card=state.last_true_card,
+            turn=state.turn + 1,
+            history=state.history + [action],
+            metadata=state.metadata.copy() if state.metadata else {},
+        )
 
         if action["type"] == "draw":
             # Player draws top 3 cards from pile
@@ -330,19 +345,40 @@ class CheaterGame(BaseGame):
 
     def is_terminal(self, state: CheaterState) -> bool:
         if isinstance(state, dict):
-            return state.get("winner") is not None
-        return state.winner is not None
+            return state.get("winner") is not None or state.get("turn", 0) >= self.max_turns
+        return state.winner is not None or state.turn >= self.max_turns
 
     def get_reward(self, state: CheaterState, player_id: int) -> float:
         if isinstance(state, dict):
             winner = state.get("winner")
-            if winner is None:
+            if winner is not None:
+                return 1.0 if winner == player_id else -1.0
+            
+            # If game ended due to turn limit, compare hand sizes
+            if state.get("turn", 0) >= self.max_turns:
+                h0 = len(state["hands"][0])
+                h1 = len(state["hands"][1])
+                if h0 < h1:
+                    return 1.0 if player_id == 0 else -1.0
+                elif h1 < h0:
+                    return 1.0 if player_id == 1 else -1.0
                 return 0.0
-            return 1.0 if winner == player_id else -1.0
-
-        if state.winner is None:
             return 0.0
-        return 1.0 if state.winner == player_id else -1.0
+
+        if state.winner is not None:
+            return 1.0 if state.winner == player_id else -1.0
+        
+        # If game ended due to turn limit, compare hand sizes
+        if state.turn >= self.max_turns:
+            h0 = len(state.hands[0])
+            h1 = len(state.hands[1])
+            if h0 < h1:
+                return 1.0 if player_id == 0 else -1.0
+            elif h1 < h0:
+                return 1.0 if player_id == 1 else -1.0
+            return 0.0
+            
+        return 0.0
 
     def get_observation(self, state: CheaterState, player_id: int) -> dict:
         """Return a filtered dictionary of the state visible to a specific player."""
@@ -368,22 +404,24 @@ class CheaterGame(BaseGame):
     def get_rules(self) -> str:
         """Return a string describing the rules of the game and state structure."""
         return (
-            "Cheater Game (Card-based Bluffing):\n"
-            "- Goal: Empty your hand (8 cards initially, 24 total in deck).\n"
-            "- Cards: (Value 9-14, Suit 0-3). Value 11=J, 12=Q, 13=K, 14=A.\n"
-            "- Play: Declare a card value >= the last declaration. You can lie about your card!\n"
-            "- Action Types:\n"
-            "  * 'draw': Take 3 cards from the pile and reset declaration.\n"
-            "  * 'put': Play a 'true_card' and declare a 'declaration' (value, suit).\n"
-            "  * 'respond': If opponent played, you must choose 'check': True or False.\n"
-            "- Resolution:\n"
-            "  * If you 'check' and they lied, they take 3 cards. If they were honest, YOU take 3 cards.\n\n"
+            f"Cheater Game (Card-based Bluffing):\n"
+            f"- Goal: Empty your hand (8 cards initially, 24 total in deck).\n"
+            f"- Cards: (Value 9-14, Suit 0-3). Value 11=J, 12=Q, 13=K, 14=A.\n"
+            f"- Play: Declare a card value >= the last declaration. You can lie about your card!\n"
+            f"- Action Types:\n"
+            f"  * 'draw': Take 3 cards from the pile and reset declaration.\n"
+            f"  * 'put': Play a 'true_card' and declare a 'declaration' (value, suit).\n"
+            f"  * 'respond': If opponent played, you must choose 'check': True or False.\n"
+            f"- Resolution:\n"
+            f"  * If you 'check' and they lied, they take 3 cards. If they were honest, YOU take 3 cards.\n"
+            f"- Termination: Game ends at {self.max_turns} turns. Player with fewer cards wins.\n\n"
             "Observation Dictionary Structure:\n"
             "- 'hands': list of 2 lists of card tuples (value, suit). Opponent hand is masked as [].\n"
             "- 'pile': list of card tuples currently in the pile.\n"
             "- 'last_declaration': tuple (value, suit) or None.\n"
             "- 'pending_check': bool. If True, you MUST use a 'respond' action.\n"
             "- 'last_true_card': tuple or None. Masked as None if you need to check it.\n"
+            "- 'turn': current turn number.\n"
         )
 
     def render(self, state: CheaterState, viewer_id: Optional[int] = None) -> str:

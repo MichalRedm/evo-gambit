@@ -45,6 +45,11 @@ Immediately after a player puts a card and makes a declaration, the opponent can
 - The first player to have **zero cards** in their hand wins the game.
 - Note: A player can only win after their turn is fully processed (including potential checks from the opponent).
 
+## Termination & Tie-Breaking
+- To prevent infinite loops with certain strategies, the game has a **hard limit of 1000 turns**.
+- If the game reaches 1000 turns without a winner, the player with the **fewer cards** in their hand is declared the winner.
+- If both players have the same number of cards at the turn limit, the game ends in a draw (reward 0.0).
+
 ## Information
 - Players know their own cards.
 - Players know the history of declarations.
