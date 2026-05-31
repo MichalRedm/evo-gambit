@@ -21,7 +21,9 @@ dependencies = [
     "rich",
     "loguru",
     "jinja2",
-    "mypy"
+    "mypy",
+    "fastapi",
+    "uvicorn"
 ]
 
 [project.scripts]

@@ -181,3 +181,6 @@ __marimo__/
 # Scratch and temporary research files
 scratch/
 evolved_strategies/
+
+# Compiled React Web GUI Assets
+src/evo_gambit/api/static/
