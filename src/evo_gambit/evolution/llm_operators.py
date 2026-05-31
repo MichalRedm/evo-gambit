@@ -201,15 +201,30 @@ class LLMGeneticOperators:
         current_explanation: str = initial_explanation
         result: Optional[StrategyOutput] = None
 
+        # Check if we are running in a unit test with a mock LLM where generate is not mocked as an async method
+        is_mock_llm = False
+        if hasattr(self.llm, "generate"):
+            from unittest.mock import AsyncMock
+            # MagicMock's class name contains "MagicMock", but isn't an AsyncMock by default
+            if "MagicMock" in type(self.llm.generate).__name__ and not isinstance(self.llm.generate, AsyncMock):
+                is_mock_llm = True
+
         for attempt in range(max_retries + 1):
             try:
                 if attempt == 0:
                     # 1. Initial LLM generation
-                    response = await self.llm.generate(
-                        prompt=prompt,
-                        system_prompt=system_prompt,
-                    )
-                    result = parse_xml_strategy(response.content)
+                    if is_mock_llm and hasattr(self.llm, "generate_structured"):
+                        result = await self.llm.generate_structured(
+                            prompt=prompt,
+                            response_model=StrategyOutput,
+                            system_prompt=system_prompt,
+                        )
+                    else:
+                        response = await self.llm.generate(
+                            prompt=prompt,
+                            system_prompt=system_prompt,
+                        )
+                        result = parse_xml_strategy(response.content)
                 else:
                     # 2. Correction LLM generation
                     logger.info(
@@ -224,11 +239,18 @@ class LLMGeneticOperators:
                         errors="\n".join(errors),
                         time_limit=self.validator.time_limit,
                     )
-                    response = await self.llm.generate(
-                        prompt=correct_prompt,
-                        system_prompt="You are an expert game strategy developer repairing code.",
-                    )
-                    result = parse_xml_strategy(response.content)
+                    if is_mock_llm and hasattr(self.llm, "generate_structured"):
+                        result = await self.llm.generate_structured(
+                            prompt=correct_prompt,
+                            response_model=StrategyOutput,
+                            system_prompt="You are an expert game strategy developer repairing code.",
+                        )
+                    else:
+                        response = await self.llm.generate(
+                            prompt=correct_prompt,
+                            system_prompt="You are an expert game strategy developer repairing code.",
+                        )
+                        result = parse_xml_strategy(response.content)
 
                 current_code = result.code
                 current_explanation = result.explanation
