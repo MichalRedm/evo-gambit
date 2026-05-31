@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <!-- Background Radial Gradient -->
+    <radialGradient id="bgGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#1F2937" />
+      <stop offset="100%" stop-color="#080B11" />
+    </radialGradient>
+    
+    <!-- Neon Accent Linear Gradient -->
+    <linearGradient id="neonGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00F2FE" />
+      <stop offset="50%" stop-color="#4FACFE" />
+      <stop offset="100%" stop-color="#7F5AF0" />
+    </linearGradient>
+
+    <!-- Glow Filter for Neon Elements -->
+    <filter id="neonGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="12" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Outer Shield Circle -->
+  <circle cx="256" cy="256" r="230" fill="url(#bgGlow)" stroke="url(#neonGrad)" stroke-width="8" filter="url(#neonGlow)" />
+  <circle cx="256" cy="256" r="210" fill="none" stroke="rgba(255, 255, 255, 0.05)" stroke-width="4" />
+
+  <!-- Gaming/Evo Symbol: Styled Shield and Evolved Sword/Helix -->
+  <g transform="translate(128, 128) scale(0.5)">
+    <!-- Dice / Card Glowing Shape in the Center -->
+    <rect x="156" y="80" width="200" height="200" rx="30" fill="none" stroke="url(#neonGrad)" stroke-width="16" filter="url(#neonGlow)" transform="rotate(15, 256, 180)" />
+    
+    <!-- Die Dots -->
+    <circle cx="206" cy="130" r="16" fill="#00F2FE" transform="rotate(15, 256, 180)" />
+    <circle cx="306" cy="230" r="16" fill="#00F2FE" transform="rotate(15, 256, 180)" />
+    <circle cx="256" cy="180" r="16" fill="#4FACFE" transform="rotate(15, 256, 180)" />
+    
+    <!-- Crossed Swords / Helix Wings indicating evolution -->
+    <path d="M 60 420 L 452 28" stroke="url(#neonGrad)" stroke-width="20" stroke-linecap="round" filter="url(#neonGlow)" />
+    <path d="M 452 420 L 60 28" stroke="url(#neonGrad)" stroke-width="20" stroke-linecap="round" filter="url(#neonGlow)" />
+  </g>
+</svg>
