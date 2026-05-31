@@ -1105,7 +1105,10 @@ def api(
 ):
     """Launch the FastAPI Play API server directly."""
     import uvicorn
-    console.print(f"[bold green]Starting FastAPI Play Server on http://{host}:{port}...[/bold green]")
+
+    console.print(
+        f"[bold green]Starting FastAPI Play Server on http://{host}:{port}...[/bold green]"
+    )
     uvicorn.run("evo_gambit.api:app", host=host, port=port, reload=False)
 
 
@@ -1130,9 +1133,13 @@ def play(
     time.sleep(1.5)
 
     url = f"http://{host}:{port}/"
-    console.print(f"\n[bold green]🚀 Launching Evo-Gambit Web GUI at {url}[/bold green]")
-    console.print("[dim]Press Ctrl+C in this terminal to stop the play session.[/dim]\n")
-    
+    console.print(
+        f"\n[bold green]🚀 Launching Evo-Gambit Web GUI at {url}[/bold green]"
+    )
+    console.print(
+        "[dim]Press Ctrl+C in this terminal to stop the play session.[/dim]\n"
+    )
+
     try:
         webbrowser.open(url)
     except Exception as e:

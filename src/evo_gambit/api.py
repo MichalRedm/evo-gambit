@@ -1,13 +1,12 @@
-import asyncio
 import os
 import uuid
 import sys
 import time
 import math
 import random
-from typing import List, Dict, Any, Optional, Callable
-from pydantic import BaseModel, Field
-from fastapi import FastAPI, HTTPException, BackgroundTasks
+from typing import List, Dict, Any, Callable
+from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
@@ -52,6 +51,7 @@ class ActionRequest(BaseModel):
 
 # --- Strategy Scanner Helper ---
 
+
 def scan_strategies(game_key: str) -> List[Dict[str, Any]]:
     """
     Scans the evolved_strategies/{game_key} directory for candidates.
@@ -63,16 +63,18 @@ def scan_strategies(game_key: str) -> List[Dict[str, Any]]:
         return strategies
 
     # Add random baseline anchor
-    strategies.append({
-        "name": "Random Baseline (Anchor)",
-        "path": "random",
-        "elo": 1200.0,
-        "archetype": "Random Player",
-        "explanation": "Picks moves completely at random. Useful baseline.",
-        "generation": 0,
-        "age": 0,
-        "run_timestamp": "Baseline"
-    })
+    strategies.append(
+        {
+            "name": "Random Baseline (Anchor)",
+            "path": "random",
+            "elo": 1200.0,
+            "archetype": "Random Player",
+            "explanation": "Picks moves completely at random. Useful baseline.",
+            "generation": 0,
+            "age": 0,
+            "run_timestamp": "Baseline",
+        }
+    )
 
     # Scan directories
     try:
@@ -86,16 +88,20 @@ def scan_strategies(game_key: str) -> List[Dict[str, Any]]:
             if os.path.exists(best_json_path):
                 try:
                     cand = StrategyCandidate.load_json(best_json_path)
-                    strategies.append({
-                        "name": f"Best Strat ({run_dir})",
-                        "path": best_json_path,
-                        "elo": cand.fitness.values[0] if cand.fitness.valid else 1200.0,
-                        "archetype": cand.archetype,
-                        "explanation": cand.explanation,
-                        "generation": cand.generation,
-                        "age": cand.age,
-                        "run_timestamp": run_dir
-                    })
+                    strategies.append(
+                        {
+                            "name": f"Best Strat ({run_dir})",
+                            "path": best_json_path,
+                            "elo": cand.fitness.values[0]
+                            if cand.fitness.valid
+                            else 1200.0,
+                            "archetype": cand.archetype,
+                            "explanation": cand.explanation,
+                            "generation": cand.generation,
+                            "age": cand.age,
+                            "run_timestamp": run_dir,
+                        }
+                    )
                 except Exception as e:
                     logger.error(f"Error loading {best_json_path}: {e}")
 
@@ -103,6 +109,7 @@ def scan_strategies(game_key: str) -> List[Dict[str, Any]]:
             candidates_path = os.path.join(run_path, "candidates.jsonl")
             if os.path.exists(candidates_path):
                 import json
+
                 try:
                     # Load up to 5 best candidates from candidates.jsonl
                     cands = []
@@ -111,29 +118,37 @@ def scan_strategies(game_key: str) -> List[Dict[str, Any]]:
                             if not line.strip():
                                 continue
                             rec = json.loads(line)
-                            if rec.get("status") == "valid" and rec.get("elo") is not None:
+                            if (
+                                rec.get("status") == "valid"
+                                and rec.get("elo") is not None
+                            ):
                                 cands.append(rec)
-                    
+
                     # Sort candidates by Elo and take top unique ones
                     cands.sort(key=lambda x: x["elo"], reverse=True)
                     seen_archetypes = set()
                     added_count = 0
                     for c in cands:
-                        if c["archetype"] in seen_archetypes or c["archetype"] == "Random Player":
+                        if (
+                            c["archetype"] in seen_archetypes
+                            or c["archetype"] == "Random Player"
+                        ):
                             continue
                         seen_archetypes.add(c["archetype"])
-                        
-                        strategies.append({
-                            "name": f"{c['archetype']} (Candidate - {run_dir})",
-                            "path": f"candidate:{candidates_path}:{c['elo']}",
-                            "elo": c["elo"],
-                            "archetype": c["archetype"],
-                            "explanation": c["explanation"],
-                            "generation": 0,
-                            "age": 0,
-                            "run_timestamp": run_dir,
-                            "code": c["code"]  # Cache the code to load directly
-                        })
+
+                        strategies.append(
+                            {
+                                "name": f"{c['archetype']} (Candidate - {run_dir})",
+                                "path": f"candidate:{candidates_path}:{c['elo']}",
+                                "elo": c["elo"],
+                                "archetype": c["archetype"],
+                                "explanation": c["explanation"],
+                                "generation": 0,
+                                "age": 0,
+                                "run_timestamp": run_dir,
+                                "code": c["code"],  # Cache the code to load directly
+                            }
+                        )
                         added_count += 1
                         if added_count >= 3:
                             break
@@ -150,7 +165,10 @@ def scan_strategies(game_key: str) -> List[Dict[str, Any]]:
 
 # --- AI Turn Execution Helpers ---
 
-def execute_with_timeout(func: Callable[..., Any], args: tuple, timeout_seconds: float) -> Any:
+
+def execute_with_timeout(
+    func: Callable[..., Any], args: tuple, timeout_seconds: float
+) -> Any:
     """Executes a function with a wall-clock time limit using sys.settrace."""
     start_time = time.time()
 
@@ -187,7 +205,7 @@ def run_ai_turn_if_needed(session_id: str):
     # Runs as long as game is not terminal and current player is the AI
     while not game.is_terminal(session["state"]):
         state = session["state"]
-        
+
         # Check whose turn it is
         current_player = getattr(state, "current_player", state.turn % 2)
         if current_player == human_player_id:
@@ -208,7 +226,7 @@ def run_ai_turn_if_needed(session_id: str):
                 execute_with_timeout(
                     opponent_select_action,
                     (obs_dict, moves, game_proxy, decision, opponent_mem),
-                    0.2, # 200ms time limit
+                    0.2,  # 200ms time limit
                 )
             best_move = decision.get()
         except Exception as e:
@@ -220,9 +238,8 @@ def run_ai_turn_if_needed(session_id: str):
             best_move = random.choice(moves)
 
         # Apply move
-        old_state_repr = game.render(session["state"])
         session["state"] = game.apply_action(session["state"], best_move)
-        
+
         # Format log message
         action_desc = format_action(session["game_key"], best_move, ai_player_id)
         session["history_log"].append(f"Opponent (AI) played: {action_desc}")
@@ -232,7 +249,7 @@ def format_action(game_key: str, action: Any, player_id: int) -> str:
     """Format action values into descriptive strings."""
     if game_key == "tictactoe":
         row, col = divmod(action, 9)
-        return f"Cell ({row+1}, {col+1}) - index {action}"
+        return f"Cell ({row + 1}, {col + 1}) - index {action}"
     elif game_key == "rps":
         return str(action).upper()
     elif game_key == "cheater":
@@ -244,21 +261,22 @@ def format_action(game_key: str, action: Any, player_id: int) -> str:
         elif act_type == "put":
             card = action.get("card")
             decl = action.get("declaration")
-            
+
             # Card mapping details
             vals = {11: "J", 12: "Q", 13: "K", 14: "A"}
             suits = {0: "♠", 1: "♥", 2: "♦", 3: "♣"}
-            
+
             def c_str(c):
                 v = vals.get(c[0], str(c[0]))
                 s = suits.get(c[1], str(c[1]))
                 return f"{v}{s}"
-            
+
             return f"Put card [secret: {c_str(card)}] and declared: {c_str(decl)}"
     return str(action)
 
 
 # --- REST API Endpoints ---
+
 
 @app.get("/api/games")
 def get_games():
@@ -268,20 +286,20 @@ def get_games():
             "key": "tictactoe",
             "name": "Tic-Tac-Toe 9x9",
             "description": "5-in-a-row Tic-Tac-Toe played on a 9x9 grid.",
-            "rules": "Align 5 of your symbols (X or O) horizontally, vertically, or diagonally. Perfect information."
+            "rules": "Align 5 of your symbols (X or O) horizontally, vertically, or diagonally. Perfect information.",
         },
         {
             "key": "rps",
             "name": "Deck-based Rock-Paper-Scissors",
             "description": "Rock-Paper-Scissors with a limited deck of cards for each move.",
-            "rules": "Each player has exactly n Rocks, n Papers, n Scissors. 3n rounds. Opponent's remaining counts are hidden."
+            "rules": "Each player has exactly n Rocks, n Papers, n Scissors. 3n rounds. Opponent's remaining counts are hidden.",
         },
         {
             "key": "cheater",
             "name": "Cheater (Bluffing Card Game)",
             "description": "Card bluffing game where players can lie about their plays.",
-            "rules": "Put card declarations >= the previous card. You can lie! Check if opponent bluffs. If caught, draw 3. If wrong check, you draw 3."
-        }
+            "rules": "Put card declarations >= the previous card. You can lie! Check if opponent bluffs. If caught, draw 3. If wrong check, you draw 3.",
+        },
     ]
 
 
@@ -309,14 +327,9 @@ def create_session(req: SessionCreateRequest):
     if req.opponent_type == "random":
         opponent_cand = StrategyCandidate(
             "def select_action(observation, legal_actions, engine, decision, memory): import random; return random.choice(legal_actions)",
-            archetype="Random Baseline"
+            archetype="Random Baseline",
         )
     elif req.opponent_type.startswith("candidate:"):
-        # Load from candidate cache parsed in scanning
-        parts = req.opponent_type.split(":")
-        cand_path = parts[1]
-        elo_target = float(parts[2])
-        
         # Re-scan to find matching candidate
         cands = scan_strategies(req.game_key)
         matched = None
@@ -324,19 +337,26 @@ def create_session(req: SessionCreateRequest):
             if c["path"] == req.opponent_type:
                 matched = c
                 break
-        
+
         if matched and "code" in matched:
-            opponent_cand = StrategyCandidate(code=matched["code"], archetype=matched["archetype"])
+            opponent_cand = StrategyCandidate(
+                code=matched["code"], archetype=matched["archetype"]
+            )
         else:
             raise HTTPException(status_code=404, detail="Candidate strategy not found")
     else:
         # Load JSON strategy file
         if not os.path.exists(req.opponent_type):
-            raise HTTPException(status_code=404, detail=f"Strategy file not found at {req.opponent_type}")
+            raise HTTPException(
+                status_code=404,
+                detail=f"Strategy file not found at {req.opponent_type}",
+            )
         try:
             opponent_cand = StrategyCandidate.load_json(req.opponent_type)
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Failed to load strategy file: {e}")
+            raise HTTPException(
+                status_code=500, detail=f"Failed to load strategy file: {e}"
+            )
 
     # Compile opponent code
     env = {"math": math, "random": random}
@@ -346,7 +366,9 @@ def create_session(req: SessionCreateRequest):
         if not opponent_select_action:
             raise ValueError("No select_action or score_cell found in strategy code.")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to compile strategy code: {e}")
+        raise HTTPException(
+            status_code=500, detail=f"Failed to compile strategy code: {e}"
+        )
 
     # Setup session
     session_id = str(uuid.uuid4())
@@ -361,7 +383,7 @@ def create_session(req: SessionCreateRequest):
         "human_player_id": req.player_id,
         "token": session_id,
         "game_key": req.game_key,
-        "history_log": ["Game started! Go get them."]
+        "history_log": ["Game started! Go get them."],
     }
 
     # If AI goes first, run its turn
@@ -381,17 +403,18 @@ def get_session(token: str):
     state = session["state"]
     human_id = session["human_player_id"]
     is_terminal = game.is_terminal(state)
-    
+
     # Get masked observation and actions for human
     obs = game.get_observation(state, human_id)
     actions = game.get_legal_actions(state) if not is_terminal else []
-    
+
     winner = getattr(state, "winner", None)
     reward = game.get_reward(state, human_id) if is_terminal else 0.0
 
     current_player = getattr(state, "current_player", state.turn % 2)
 
     import inspect
+
     sig = inspect.signature(game.render)
     if "viewer_id" in sig.parameters:
         rendered = game.render(state, viewer_id=human_id)
@@ -412,7 +435,7 @@ def get_session(token: str):
         "history_log": session["history_log"],
         "reward": reward,
         "opponent_archetype": session["opponent"].archetype,
-        "opponent_explanation": session["opponent"].explanation
+        "opponent_explanation": session["opponent"].explanation,
     }
 
 
@@ -447,8 +470,8 @@ def apply_action(token: str, req: ActionRequest):
             return True
         # Dict lenient matching
         if isinstance(act, dict):
-            for l in legals:
-                if isinstance(l, dict) and all(l.get(k) == act.get(k) for k in act):
+            for leg in legals:
+                if isinstance(leg, dict) and all(leg.get(k) == act.get(k) for k in act):
                     return True
         return False
 
@@ -462,20 +485,28 @@ def apply_action(token: str, req: ActionRequest):
                     if m.get("type") == "draw":
                         matched_move = m
                         break
-                    elif m.get("type") == "respond" and m.get("check") == human_action.get("check"):
+                    elif m.get("type") == "respond" and m.get(
+                        "check"
+                    ) == human_action.get("check"):
                         matched_move = m
                         break
                     elif m.get("type") == "put":
                         # match tuple card and declaration list
                         c_match = tuple(human_action.get("card", []))
                         d_match = tuple(human_action.get("declaration", []))
-                        if tuple(m.get("card", [])) == c_match and tuple(m.get("declaration", [])) == d_match:
+                        if (
+                            tuple(m.get("card", [])) == c_match
+                            and tuple(m.get("declaration", [])) == d_match
+                        ):
                             matched_move = m
                             break
         if matched_move:
             human_action = matched_move
         else:
-            raise HTTPException(status_code=400, detail=f"Illegal action: {human_action}. Legals: {legal_moves}")
+            raise HTTPException(
+                status_code=400,
+                detail=f"Illegal action: {human_action}. Legals: {legal_moves}",
+            )
 
     # Apply human move
     session["state"] = game.apply_action(state, human_action)
@@ -497,7 +528,9 @@ if os.path.exists(static_dir):
     logger.info(f"Serving compiled Web GUI assets from: {static_dir}")
     app.mount("/", StaticFiles(directory=static_dir, html=True), name="static")
 else:
-    logger.warning(f"Static directory not found at {static_dir}. Serving development placeholder.")
+    logger.warning(
+        f"Static directory not found at {static_dir}. Serving development placeholder."
+    )
 
     @app.get("/", response_class=HTMLResponse)
     def serve_placeholder():

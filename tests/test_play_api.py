@@ -1,6 +1,5 @@
-import pytest
 from fastapi.testclient import TestClient
-from evo_gambit.api import app, GAMES_MAP
+from evo_gambit.api import app
 
 client = TestClient(app)
 
@@ -40,7 +39,7 @@ def test_session_lifecycle():
     req = {
         "game_key": "tictactoe",
         "opponent_type": "random",
-        "player_id": 0  # Human is player 0 (goes first)
+        "player_id": 0,  # Human is player 0 (goes first)
     }
     response = client.post("/api/session/create", json=req)
     assert response.status_code == 200
@@ -62,7 +61,7 @@ def test_session_lifecycle():
     response = client.post(f"/api/session/{token}/action", json=action_req)
     assert response.status_code == 200
     updated_data = response.json()
-    
+
     # Human plays move 40. Then AI automatically responds.
     # Therefore, turn count should increase by 2 (human + AI response)
     assert updated_data["turn"] == 2
@@ -74,11 +73,7 @@ def test_session_lifecycle():
 def test_illegal_session_action():
     """Test playing an illegal move returns a 400 error."""
     # Create session
-    req = {
-        "game_key": "tictactoe",
-        "opponent_type": "random",
-        "player_id": 0
-    }
+    req = {"game_key": "tictactoe", "opponent_type": "random", "player_id": 0}
     response = client.post("/api/session/create", json=req)
     token = response.json()["token"]
 
