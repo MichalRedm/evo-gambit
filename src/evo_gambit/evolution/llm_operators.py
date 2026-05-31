@@ -27,6 +27,49 @@ class StrategyOutput(BaseModel):
     )
 
 
+def parse_xml_strategy(llm_raw_content: str) -> StrategyOutput:
+    """Parses a strategy output from unescaped XML/Markdown tags."""
+    import re
+
+    # Use re.DOTALL to capture multiline text within tags
+    archetype_match = re.search(
+        r"<archetype_name>\s*(.*?)\s*</archetype_name>",
+        llm_raw_content,
+        re.DOTALL | re.IGNORECASE,
+    )
+    explanation_match = re.search(
+        r"<explanation>\s*(.*?)\s*</explanation>",
+        llm_raw_content,
+        re.DOTALL | re.IGNORECASE,
+    )
+    code_match = re.search(
+        r"<code>\s*(.*?)\s*</code>", llm_raw_content, re.DOTALL | re.IGNORECASE
+    )
+
+    # Graceful fallback: look for raw python code block if <code> tag is missing or empty
+    code_content = ""
+    if code_match and code_match.group(1).strip():
+        code_content = code_match.group(1).strip()
+    else:
+        markdown_code = re.search(
+            r"```python\s*(.*?)\s*```", llm_raw_content, re.DOTALL | re.IGNORECASE
+        )
+        if markdown_code:
+            code_content = markdown_code.group(1).strip()
+        else:
+            code_content = llm_raw_content.strip()
+
+    return StrategyOutput(
+        archetype_name=archetype_match.group(1).strip()
+        if archetype_match
+        else "Adaptive Strategy",
+        explanation=explanation_match.group(1).strip()
+        if explanation_match
+        else "Evolved Strategy Candidate.",
+        code=code_content,
+    )
+
+
 class ConceptList(BaseModel):
     """A list of strategic concepts for a game."""
 
@@ -162,12 +205,11 @@ class LLMGeneticOperators:
             try:
                 if attempt == 0:
                     # 1. Initial LLM generation
-                    result = await self.llm.generate_structured(
+                    response = await self.llm.generate(
                         prompt=prompt,
-                        response_model=StrategyOutput,
                         system_prompt=system_prompt,
-                        max_retries=3,
                     )
+                    result = parse_xml_strategy(response.content)
                 else:
                     # 2. Correction LLM generation
                     logger.info(
@@ -182,12 +224,11 @@ class LLMGeneticOperators:
                         errors="\n".join(errors),
                         time_limit=self.validator.time_limit,
                     )
-                    result = await self.llm.generate_structured(
+                    response = await self.llm.generate(
                         prompt=correct_prompt,
-                        response_model=StrategyOutput,
                         system_prompt="You are an expert game strategy developer repairing code.",
-                        max_retries=3,
                     )
+                    result = parse_xml_strategy(response.content)
 
                 current_code = result.code
                 current_explanation = result.explanation
