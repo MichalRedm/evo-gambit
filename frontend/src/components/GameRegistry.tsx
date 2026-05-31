@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import React from 'react';
 import TicTacToeBoard from './boards/TicTacToeBoard';
 import RPSBoard from './boards/RPSBoard';
