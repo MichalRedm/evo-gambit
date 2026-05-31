@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
-import { BoardProps } from '../GameRegistry';
+import type { BoardProps } from '../GameRegistry';
 
 const CheaterBoard: React.FC<BoardProps> = ({
   observation,
-  legalActions,
   isHumanTurn,
   onApplyAction,
 }) => {
@@ -39,8 +38,8 @@ const CheaterBoard: React.FC<BoardProps> = ({
   };
 
   const getCardStr = (card: [number, number]) => {
-    const val = cardValuesMap[card[0]] || str(card[0]);
-    const suit = cardSuitsMap[card[1]]?.symbol || str(card[1]);
+    const val = cardValuesMap[card[0]] || String(card[0]);
+    const suit = cardSuitsMap[card[1]]?.symbol || String(card[1]);
     return { val, suit, suitObj: cardSuitsMap[card[1]] };
   };
 

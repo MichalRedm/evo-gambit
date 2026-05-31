@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BoardProps } from '../GameRegistry';
+import type { BoardProps } from '../GameRegistry';
 
 const RPSBoard: React.FC<BoardProps> = ({
   observation,
@@ -13,7 +13,6 @@ const RPSBoard: React.FC<BoardProps> = ({
   // decks[0] is Player 0, decks[1] is Player 1
   const humanPlayerId = observation?.current_player ?? 0;
   const humanDeck = observation?.decks?.[humanPlayerId] || { rock: 0, paper: 0, scissors: 0 };
-  const opponentDeck = observation?.decks?.[1 - humanPlayerId] || { rock: -1, paper: -1, scissors: -1 };
 
   const handlePlay = (move: string) => {
     if (!isHumanTurn) return;

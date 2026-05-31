@@ -1,5 +1,5 @@
 import React from 'react';
-import { BoardProps } from '../GameRegistry';
+import type { BoardProps } from '../GameRegistry';
 
 const TicTacToeBoard: React.FC<BoardProps> = ({
   observation,
