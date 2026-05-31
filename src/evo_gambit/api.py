@@ -58,9 +58,6 @@ def scan_strategies(game_key: str) -> List[Dict[str, Any]]:
     Returns metadata about found strategies.
     """
     strategies = []
-    base_dir = os.path.join("evolved_strategies", game_key)
-    if not os.path.exists(base_dir):
-        return strategies
 
     # Add random baseline anchor
     strategies.append(
@@ -75,6 +72,10 @@ def scan_strategies(game_key: str) -> List[Dict[str, Any]]:
             "run_timestamp": "Baseline",
         }
     )
+
+    base_dir = os.path.join("evolved_strategies", game_key)
+    if not os.path.exists(base_dir):
+        return strategies
 
     # Scan directories
     try:
