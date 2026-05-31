@@ -38,9 +38,6 @@ Your task is to implement the `select_action(observation, legal_actions, engine,
 - **Search and Heuristic Efficiency (CRITICAL for Python performance)**:
     - **Rule 4 (Localized Heuristics):** In complex games with large state spaces, never scan the entire board or all state elements repeatedly inside search/evaluation loops. Instead, write **highly optimized localized heuristics** that only evaluate the sub-components directly affected by the candidate move. This keeps state evaluations highly efficient ($O(1)$ or $O(N)$ relative to localized components).
     - **Rule 5 (Leverage Accelerated Simulation):** The game engine's simulation methods (`engine.apply_action`, `engine.get_legal_actions`, etc.) have been heavily optimized with dictionary-based fast-paths. This extremely fast simulation allows you to execute deep lookaheads and scale your anytime search to significant depths while using smart pruning (focusing on the most promising candidate moves) to maximize win rates within the time limit.
-- You must provide ONLY the code for the function.
-- Do NOT include markdown code blocks (```python ... ```) in your code field, just the raw Python code.
-- Use standard Python 3.10+ features and libraries (e.g., `random`, `math`).
 
 ### **Static Type-Checking & mypy Rules (CRITICAL)**:
 - **Avoid Float/Int Mismatch:** If you initialize a variable to an integer (e.g., `score = 0`) and later add a float to it (e.g., `score += 0.5`), mypy will fail. 
@@ -48,8 +45,24 @@ Your task is to implement the `select_action(observation, legal_actions, engine,
 - **Dict vs Model:** The `observation` and child states are dictionaries. If you need to access fields, use string keys (e.g., `state["board"]`). Do NOT use attribute access (e.g., `state.board`).
 - **Function Type Hints:** If you define helper functions, use explicit type hints for arguments and return types to help mypy.
 
-### **Strategy Naming Rules (CRITICAL):**
-- The `archetype_name` field MUST be a short (2–5 words), descriptive name in **Title Case** that describes what the strategy actually *does* — its core tactical idea.
-- Examples of good names: `"Greedy Resource Capture"`, `"Defensive Counter Play"`, `"Aggressive Tempo Rush"`, `"Positional Domination"`, `"Adaptive Threat Response"`.
-- **NEVER** use generic operator labels such as: `"Crossover Strategy"`, `"Mutated Strategy"`, `"Hybrid Play"`, `"Autoresearch Candidate"`, `"Balanced Play"` (unless truly balanced play is the actual tactic).
-- The name must be unique enough to distinguish this strategy from others at a glance.
+### **Output Format (CRITICAL)**
+You MUST wrap your entire response inside the following XML-like tags. Place the archetype name, the strategic explanation, and the raw Python code strictly within their respective tags as shown below. Do NOT escape quotes, newlines, or backslashes. Write them completely unescaped and natively.
+
+<archetype_name>
+[A short, descriptive name (2–5 words) in Title Case (e.g., "Aggressive Tempo Rush", "Greedy Resource Capture"). Do NOT use generic names like "Hybrid Play" or "Mutated Strategy"]
+</archetype_name>
+
+<explanation>
+[A brief explanation of the strategy's logic, how it combines parents, or what it improves.]
+</explanation>
+
+<code>
+# Raw Python code for select_action function only. No markdown blocks here!
+def select_action(observation: dict, legal_actions: list, engine: Any, decision: Decision, memory: dict) -> None:
+    # 1. Immediate fast depth-1 fallback
+    fallback_move = legal_actions[0]
+    decision.update(fallback_move)
+    
+    # 2. Optimized anytime deep planning...
+    ...
+</code>

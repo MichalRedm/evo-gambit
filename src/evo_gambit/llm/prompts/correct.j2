@@ -24,8 +24,7 @@ Validation Errors & Diagnostics:
 3. **Mypy Type-Checking Mismatches (Float/Int Assignment):** If you see `Incompatible types in assignment (expression has type "float", variable has type "int")`, this means a variable (like `score` or an accumulator) was initialized as an integer (`score = 0`) but later assigned or added a float (`score += 0.5`). You MUST fix this by initializing the variable as a float: `score = 0.0` or declaring its type as `float` (e.g., `score: float = 0`).
 4. Ensure that your code imports only allowed standard modules (math, random) and does not call forbidden built-in functions (like eval, exec, open).
 5. Verify that you call the stateful `decision.update(move)` at least once to refine your strategy, and that the move you pass is a valid action from `legal_actions`. Do not call nonexistent methods (like `decision.set()`, `decision.current = move`).
-6. **JSON Syntax Constraints (CRITICAL):**
-   - You MUST respond with a valid structured JSON/Pydantic StrategyOutput object.
-   - NEVER use Python-style triple-quotes (`"""`) inside the JSON to enclose string fields (like the `"code"` field). This causes immediate JSON parsing failures.
-   - The `"code"` field must be a valid standard JSON string enclosed in a single pair of double-quotes (`"`). All internal newlines must be escaped as `\n` and all internal double-quotes must be escaped as `\"`.
+6. **Output Format Constraints (CRITICAL):**
+   - You MUST wrap your entire response inside the XML tags `<archetype_name>`, `<explanation>`, and `<code>` as defined in the base instructions.
+   - Do NOT escape anything. Write the Python code natively, and write your explanation naturally without any JSON wrapping or escape characters.
 

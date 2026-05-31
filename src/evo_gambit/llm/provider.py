@@ -6,7 +6,7 @@ import hashlib
 import json
 import os
 import instructor
-from typing import Any, Dict, Type, TypeVar
+from typing import Any, Dict, Type, TypeVar, Optional
 from loguru import logger
 from pydantic import BaseModel
 from .base import BaseLLM, LLMResponse
@@ -77,11 +77,13 @@ class LiteLLM(BaseLLM):
         cache_key = hashlib.md5(json.dumps(data, sort_keys=True).encode()).hexdigest()
         return os.path.join(CACHE_DIR, f"{cache_key}.json")
 
-    async def generate(self, prompt: str, **kwargs: Any) -> LLMResponse:
+    async def generate(
+        self, prompt: str, system_prompt: Optional[str] = None, **kwargs: Any
+    ) -> LLMResponse:
         """
         Generate a completion using LiteLLM's acompletion with disk-based caching.
         """
-        cache_path = self._get_cache_path(prompt, **kwargs)
+        cache_path = self._get_cache_path(prompt, system_prompt=system_prompt, **kwargs)
 
         # Try loading from cache
         if os.path.exists(cache_path):
@@ -110,9 +112,14 @@ class LiteLLM(BaseLLM):
                     await asyncio.sleep(self.request_delay)
 
                 try:
+                    messages = []
+                    if system_prompt:
+                        messages.append({"role": "system", "content": system_prompt})
+                    messages.append({"role": "user", "content": prompt})
+
                     response = await litellm.acompletion(
                         model=self.model_name,
-                        messages=[{"role": "user", "content": prompt}],
+                        messages=messages,
                         **kwargs,
                     )
 
