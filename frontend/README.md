@@ -1,5 +1,7 @@
 # Evo-Gambit Battlegrounds: Visual Dashboard & Play GUI
 
+[![CI](https://github.com/MichalRedm/evo-gambit/actions/workflows/ci.yml/badge.svg)](https://github.com/MichalRedm/evo-gambit/actions/workflows/ci.yml)
+
 This is the interactive visual dashboard and gameplay workspace for **Evo-Gambit**, built using **React**, **TypeScript**, and **Vite**. It enables users to configure battle matchups and play games in real time against evolved Python strategy agents.
 
 ---
