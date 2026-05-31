@@ -391,6 +391,13 @@ def get_session(token: str):
 
     current_player = getattr(state, "current_player", state.turn % 2)
 
+    import inspect
+    sig = inspect.signature(game.render)
+    if "viewer_id" in sig.parameters:
+        rendered = game.render(state, viewer_id=human_id)
+    else:
+        rendered = game.render(state)
+
     return {
         "game_key": session["game_key"],
         "turn": state.turn,
@@ -401,7 +408,7 @@ def get_session(token: str):
         "legal_actions": actions,
         "is_terminal": is_terminal,
         "winner": winner,
-        "rendered": game.render(state, viewer_id=human_id),
+        "rendered": rendered,
         "history_log": session["history_log"],
         "reward": reward,
         "opponent_archetype": session["opponent"].archetype,
