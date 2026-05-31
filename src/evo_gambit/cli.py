@@ -1098,5 +1098,53 @@ def view(
     )
 
 
+@app.command()
+def api(
+    host: str = typer.Option("127.0.0.1", "--host", help="API server host bind"),
+    port: int = typer.Option(8000, "--port", help="API server port bind"),
+):
+    """Launch the FastAPI Play API server directly."""
+    import uvicorn
+    console.print(f"[bold green]Starting FastAPI Play Server on http://{host}:{port}...[/bold green]")
+    uvicorn.run("evo_gambit.api:app", host=host, port=port, reload=False)
+
+
+@app.command()
+def play(
+    host: str = typer.Option("127.0.0.1", "--host", help="API server host bind"),
+    port: int = typer.Option(8000, "--port", help="API server port bind"),
+):
+    """Launch the Play API server and automatically open the Web GUI in your default browser."""
+    import uvicorn
+    import webbrowser
+    import threading
+    import time
+
+    def run_server():
+        uvicorn.run("evo_gambit.api:app", host=host, port=port, log_level="warning")
+
+    server_thread = threading.Thread(target=run_server, daemon=True)
+    server_thread.start()
+
+    # Give uvicorn time to start
+    time.sleep(1.5)
+
+    url = f"http://{host}:{port}/"
+    console.print(f"\n[bold green]🚀 Launching Evo-Gambit Web GUI at {url}[/bold green]")
+    console.print("[dim]Press Ctrl+C in this terminal to stop the play session.[/dim]\n")
+    
+    try:
+        webbrowser.open(url)
+    except Exception as e:
+        console.print(f"[yellow]Failed to open browser automatically: {e}[/yellow]")
+        console.print(f"Please open this link manually: [cyan]{url}[/cyan]")
+
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        console.print("\n[bold yellow]Stopping play session. Goodbye![/bold yellow]")
+
+
 if __name__ == "__main__":
     app()
