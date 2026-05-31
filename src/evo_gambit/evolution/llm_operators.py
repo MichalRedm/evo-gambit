@@ -205,8 +205,11 @@ class LLMGeneticOperators:
         is_mock_llm = False
         if hasattr(self.llm, "generate"):
             from unittest.mock import AsyncMock
+
             # MagicMock's class name contains "MagicMock", but isn't an AsyncMock by default
-            if "MagicMock" in type(self.llm.generate).__name__ and not isinstance(self.llm.generate, AsyncMock):
+            if "MagicMock" in type(self.llm.generate).__name__ and not isinstance(
+                self.llm.generate, AsyncMock
+            ):
                 is_mock_llm = True
 
         for attempt in range(max_retries + 1):
