@@ -1,73 +1,57 @@
-# React + TypeScript + Vite
+# Evo-Gambit Battlegrounds: Visual Dashboard & Play GUI
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+This is the interactive visual dashboard and gameplay workspace for **Evo-Gambit**, built using **React**, **TypeScript**, and **Vite**. It enables users to configure battle matchups and play games in real time against evolved Python strategy agents.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## 🎨 Visual Design & Aesthetics
 
-## React Compiler
+The dashboard features a high-fidelity **Obsidian & Glassmorphism** design theme:
+* **Backgrounds**: Deep Obsidian dark theme (`#080B11`) with smooth accent glows.
+* **Typography**: Google Web Fonts Outfit (Titles) and Inter (Body).
+* **Accents**: Neon gradients (Cyan `#00F2FE` to Blue `#4FACFE` to Purple `#7F5AF0`) signifying modern tactical interfaces.
+* **Responsiveness**: Smooth micro-animations for card hovers, action submissions, and round selections.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+---
 
-## Expanding the ESLint configuration
+## 🧩 Pluggable Component Architecture
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+The interface is strictly modular, allowing developers to easily add a visual interface for any new game discipline:
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+1. **Pluggable Game Registry (`src/components/GameRegistry.tsx`)**:
+   * Exposes a registry dictionary mapping unique game keys (`tictactoe`, `rps`, `cheater`) to their dedicated React board components.
+   * To add a new game interface, simply code its visual component inside `src/components/boards/` and register it in this file.
+2. **Generic Battle shell (`src/App.tsx`)**:
+   * Coordinates game lobby creations, scanned strategy lists, active session state loops, ASCII visualization output, victory dialogs, and real-time step logging.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+### Existing Visual Boards:
+* **Tic-Tac-Toe 9x9 (`src/components/boards/TicTacToeBoard.tsx`)**: Renders the 81-cell board with hover previews for valid cells and neon symbols.
+* **Rock-Paper-Scissors (`src/components/boards/RPSBoard.tsx`)**: Handles simultaneous lock states, deck counts, and card selections.
+* **Cheater card game (`src/components/boards/CheaterBoard.tsx`)**: Shows face-up player hands, cards in pile, bluff selection drop-downs, and checking modals.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+---
+
+## ⚙️ Development & Build Configurations
+
+### 1. Build Compilation Output
+Vite's production build target is customized inside `vite.config.ts` to output directly into:
+`../src/evo_gambit/api/static`
+
+This enables the core Python backend's FastAPI server to serve the React visual dashboard out of the box whenever a user executes `evo-gambit play`, eliminating any local Node.js or npm runtime dependencies for casual players!
+
+### 2. Developing Locally
+
+To start a hot-reloading development server for editing the frontend files:
+
+```bash
+# Navigate to the frontend directory
+cd frontend
+
+# Install node dependencies
+npm install
+
+# Start the Vite development server (usually runs on http://localhost:5173/)
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+*Note: When developing locally, ensure the Python backend is also running (via `evo-gambit api` or `python -m uvicorn evo_gambit.api:app --reload`) so that API requests are proxied correctly.*
