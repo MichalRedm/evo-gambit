@@ -118,7 +118,9 @@ class LiteLLM(BaseLLM):
 
                     content = response.choices[0].message.content
                     usage = getattr(response, "usage", {})
-                    usage_dict = usage.model_dump() if hasattr(usage, "model_dump") else usage
+                    usage_dict = (
+                        usage.model_dump() if hasattr(usage, "model_dump") else usage
+                    )
 
                     # Update global usage tracker synchronously
                     global_usage_tracker.update(usage_dict)
