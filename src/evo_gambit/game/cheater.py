@@ -7,7 +7,9 @@ from .base import BaseGame, GameState
 class CheaterState(GameState):
     """Specific state for the Cheater game."""
 
-    hands: List[List[Tuple[int, int]]] = Field(default_factory=lambda: cast(List[List[Tuple[int, int]]], [[], []]))
+    hands: List[List[Tuple[int, int]]] = Field(
+        default_factory=lambda: cast(List[List[Tuple[int, int]]], [[], []])
+    )
     pile: List[Tuple[int, int]] = Field(default_factory=list)
     last_declaration: Optional[Tuple[int, int]] = None
     current_player: int = 0
@@ -55,7 +57,9 @@ class CheaterGame(BaseGame[CheaterState]):
             metadata={"discarded": deck[16:]},
         )
 
-    def get_legal_actions(self, state: Union[CheaterState, Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def get_legal_actions(
+        self, state: Union[CheaterState, Dict[str, Any]]
+    ) -> List[Dict[str, Any]]:
         if isinstance(state, dict):
             if state.get("winner") is not None:
                 return []
@@ -139,7 +143,9 @@ class CheaterGame(BaseGame[CheaterState]):
 
         return actions
 
-    def apply_action(self, state: Union[CheaterState, Dict[str, Any]], action: Dict[str, Any]) -> Union[CheaterState, Dict[str, Any]]:
+    def apply_action(
+        self, state: Union[CheaterState, Dict[str, Any]], action: Dict[str, Any]
+    ) -> Union[CheaterState, Dict[str, Any]]:
         if isinstance(state, dict):
             # Fast dict copying with card tuple normalization
             new_hands = [[tuple(c) for c in h] for h in state["hands"]]
@@ -213,7 +219,9 @@ class CheaterGame(BaseGame[CheaterState]):
                 last_player_id = state.get("last_move_player")
 
                 if last_player_id is None:
-                    raise ValueError("last_move_player cannot be None during respond action")
+                    raise ValueError(
+                        "last_move_player cannot be None during respond action"
+                    )
 
                 if check:
                     # Resolve check
@@ -316,7 +324,9 @@ class CheaterGame(BaseGame[CheaterState]):
             last_player_id = state.last_move_player
 
             if last_player_id is None:
-                raise ValueError("last_move_player cannot be None during respond action")
+                raise ValueError(
+                    "last_move_player cannot be None during respond action"
+                )
 
             if check:
                 # Resolve check
@@ -356,7 +366,9 @@ class CheaterGame(BaseGame[CheaterState]):
             )
         return state.winner is not None or state.turn >= self.max_turns
 
-    def get_reward(self, state: Union[CheaterState, Dict[str, Any]], player_id: int) -> float:
+    def get_reward(
+        self, state: Union[CheaterState, Dict[str, Any]], player_id: int
+    ) -> float:
         if isinstance(state, dict):
             winner = state.get("winner")
             if winner is not None:
@@ -388,7 +400,9 @@ class CheaterGame(BaseGame[CheaterState]):
 
         return 0.0
 
-    def get_observation(self, state: Union[CheaterState, Dict[str, Any]], player_id: int) -> dict:
+    def get_observation(
+        self, state: Union[CheaterState, Dict[str, Any]], player_id: int
+    ) -> dict:
         """Return a filtered dictionary of the state visible to a specific player."""
         if isinstance(state, dict):
             obs = {
@@ -406,7 +420,7 @@ class CheaterGame(BaseGame[CheaterState]):
             }
         else:
             obs = state.model_dump()
-            
+
         opp_id = 1 - player_id
         # Mask opponent's hand
         obs["hands"][opp_id] = []  # Empty list or a list of placeholder tuples

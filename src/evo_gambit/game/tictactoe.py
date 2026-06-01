@@ -6,7 +6,9 @@ from .base import BaseGame, GameState
 class TicTacToeState(GameState):
     """Specific state for the Tic-Tac-Toe 9x9 game."""
 
-    board: List[Optional[str]] = Field(default_factory=lambda: cast(List[Optional[str]], [None] * 81))
+    board: List[Optional[str]] = Field(
+        default_factory=lambda: cast(List[Optional[str]], [None] * 81)
+    )
     current_player: int = 0
     winner: Optional[int] = None
 
@@ -30,7 +32,9 @@ class TicTacToeGame(BaseGame[TicTacToeState]):
             history=[],
         )
 
-    def get_legal_actions(self, state: Union[TicTacToeState, Dict[str, Any]]) -> List[int]:
+    def get_legal_actions(
+        self, state: Union[TicTacToeState, Dict[str, Any]]
+    ) -> List[int]:
         """Return a list of valid actions for the current state."""
         if isinstance(state, dict):
             if state.get("winner") is not None:
@@ -42,7 +46,9 @@ class TicTacToeGame(BaseGame[TicTacToeState]):
             return []
         return [i for i, cell in enumerate(state.board) if cell is None]
 
-    def apply_action(self, state: Union[TicTacToeState, Dict[str, Any]], action: int) -> Union[TicTacToeState, Dict[str, Any]]:
+    def apply_action(
+        self, state: Union[TicTacToeState, Dict[str, Any]], action: int
+    ) -> Union[TicTacToeState, Dict[str, Any]]:
         """Apply an action to the state and return the resulting state."""
         if isinstance(state, dict):
             board = state["board"]
@@ -108,7 +114,9 @@ class TicTacToeGame(BaseGame[TicTacToeState]):
         assert isinstance(state, TicTacToeState)
         return state.winner is not None
 
-    def get_reward(self, state: Union[TicTacToeState, Dict[str, Any]], player_id: int) -> float:
+    def get_reward(
+        self, state: Union[TicTacToeState, Dict[str, Any]], player_id: int
+    ) -> float:
         """Return the reward for a specific player in the given state."""
         if isinstance(state, dict):
             winner = state.get("winner")
@@ -125,7 +133,9 @@ class TicTacToeGame(BaseGame[TicTacToeState]):
             return 0.0
         return 1.0 if state.winner == player_id else -1.0
 
-    def get_observation(self, state: Union[TicTacToeState, Dict[str, Any]], player_id: int) -> dict:
+    def get_observation(
+        self, state: Union[TicTacToeState, Dict[str, Any]], player_id: int
+    ) -> dict:
         """Return a filtered dictionary of the state visible to a specific player."""
         # Tic-Tac-Toe has perfect information
         if isinstance(state, dict):
@@ -196,7 +206,9 @@ class TicTacToeGame(BaseGame[TicTacToeState]):
         board_str = []
         for r in range(size):
             row_cells = [
-                str(state.board[r * size + c]) if state.board[r * size + c] is not None else "."
+                str(state.board[r * size + c])
+                if state.board[r * size + c] is not None
+                else "."
                 for c in range(size)
             ]
             board_str.append(" ".join(row_cells))

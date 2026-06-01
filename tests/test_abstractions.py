@@ -60,13 +60,21 @@ def test_engine_acceleration_soundness():
         action_ttt = random.choice(legal_p)
 
         # Apply action in both paths
-        state_p_ttt = cast(TicTacToeState, tictactoe.apply_action(state_p_ttt, action_ttt))
-        state_d_ttt = cast(Dict[str, Any], tictactoe.apply_action(state_d_ttt, action_ttt))
+        state_p_ttt = cast(
+            TicTacToeState, tictactoe.apply_action(state_p_ttt, action_ttt)
+        )
+        state_d_ttt = cast(
+            Dict[str, Any], tictactoe.apply_action(state_d_ttt, action_ttt)
+        )
 
         assert_states_match(state_d_ttt, state_p_ttt)
         assert tictactoe.is_terminal(state_p_ttt) == tictactoe.is_terminal(state_d_ttt)
-        assert tictactoe.get_reward(state_p_ttt, 0) == tictactoe.get_reward(state_d_ttt, 0)
-        assert tictactoe.get_reward(state_p_ttt, 1) == tictactoe.get_reward(state_d_ttt, 1)
+        assert tictactoe.get_reward(state_p_ttt, 0) == tictactoe.get_reward(
+            state_d_ttt, 0
+        )
+        assert tictactoe.get_reward(state_p_ttt, 1) == tictactoe.get_reward(
+            state_d_ttt, 1
+        )
 
     # 2. Test RPS
     rps = RPSGame(n=3)
@@ -78,7 +86,11 @@ def test_engine_acceleration_soundness():
         legal_d_rps = rps.get_legal_actions(state_d_rps)
         assert legal_p_rps == legal_d_rps
 
-        if not legal_p_rps or rps.is_terminal(state_p_rps) or rps.is_terminal(state_d_rps):
+        if (
+            not legal_p_rps
+            or rps.is_terminal(state_p_rps)
+            or rps.is_terminal(state_d_rps)
+        ):
             break
 
         action_rps = random.choice(legal_p_rps)
@@ -102,16 +114,30 @@ def test_engine_acceleration_soundness():
         legal_d_cheater = cheater.get_legal_actions(state_d_cheater)
         assert legal_p_cheater == legal_d_cheater
 
-        if not legal_p_cheater or cheater.is_terminal(state_p_cheater) or cheater.is_terminal(state_d_cheater):
+        if (
+            not legal_p_cheater
+            or cheater.is_terminal(state_p_cheater)
+            or cheater.is_terminal(state_d_cheater)
+        ):
             break
 
         action_cheater = random.choice(legal_p_cheater)
 
         # Apply action in both paths
-        state_p_cheater = cast(CheaterState, cheater.apply_action(state_p_cheater, action_cheater))
-        state_d_cheater = cast(Dict[str, Any], cheater.apply_action(state_d_cheater, action_cheater))
+        state_p_cheater = cast(
+            CheaterState, cheater.apply_action(state_p_cheater, action_cheater)
+        )
+        state_d_cheater = cast(
+            Dict[str, Any], cheater.apply_action(state_d_cheater, action_cheater)
+        )
 
         assert_states_match(state_d_cheater, state_p_cheater)
-        assert cheater.is_terminal(state_p_cheater) == cheater.is_terminal(state_d_cheater)
-        assert cheater.get_reward(state_p_cheater, 0) == cheater.get_reward(state_d_cheater, 0)
-        assert cheater.get_reward(state_p_cheater, 1) == cheater.get_reward(state_d_cheater, 1)
+        assert cheater.is_terminal(state_p_cheater) == cheater.is_terminal(
+            state_d_cheater
+        )
+        assert cheater.get_reward(state_p_cheater, 0) == cheater.get_reward(
+            state_d_cheater, 0
+        )
+        assert cheater.get_reward(state_p_cheater, 1) == cheater.get_reward(
+            state_d_cheater, 1
+        )

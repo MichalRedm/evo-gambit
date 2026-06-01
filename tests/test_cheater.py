@@ -52,7 +52,9 @@ def test_put_and_check():
 
     # Opponent checks
     action_check = {"type": "respond", "check": True}
-    state_after_check = cast(CheaterState, game.apply_action(state_after_put, action_check))
+    state_after_check = cast(
+        CheaterState, game.apply_action(state_after_put, action_check)
+    )
 
     assert state_after_check.pending_check is False
     # If it was a cheat (hand_card != (10,0)), current takes cards.

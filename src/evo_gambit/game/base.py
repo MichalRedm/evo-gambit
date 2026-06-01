@@ -28,7 +28,9 @@ class BaseGame(ABC, Generic[S]):
         pass
 
     @abstractmethod
-    def apply_action(self, state: Union[S, Dict[str, Any]], action: Any) -> Union[S, Dict[str, Any]]:
+    def apply_action(
+        self, state: Union[S, Dict[str, Any]], action: Any
+    ) -> Union[S, Dict[str, Any]]:
         """Apply an action to the state and return the resulting state."""
         pass
 

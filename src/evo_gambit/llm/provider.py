@@ -173,7 +173,9 @@ class LiteLLM(BaseLLM):
                     raise RuntimeError(
                         f"LiteLLM generation failed for {self.model_name}: {str(e)}"
                     )
-        raise RuntimeError(f"LiteLLM generation failed for {self.model_name}: Max retries exceeded")
+        raise RuntimeError(
+            f"LiteLLM generation failed for {self.model_name}: Max retries exceeded"
+        )
 
     async def generate_structured(
         self,

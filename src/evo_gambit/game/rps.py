@@ -62,7 +62,9 @@ class RPSGame(BaseGame[RPSState]):
         actions = [move for move, count in deck.items() if count > 0]
         return actions
 
-    def apply_action(self, state: Union[RPSState, Dict[str, Any]], action: str) -> Union[RPSState, Dict[str, Any]]:
+    def apply_action(
+        self, state: Union[RPSState, Dict[str, Any]], action: str
+    ) -> Union[RPSState, Dict[str, Any]]:
         if isinstance(state, dict):
             # Fast dict copying
             new_decks = [
@@ -95,10 +97,14 @@ class RPSGame(BaseGame[RPSState]):
                 new_state_dict["current_player"] = 1 - state["current_player"]
             else:
                 p0_move = (
-                    str(state["pending_move"]) if state["current_player"] == 1 else action
+                    str(state["pending_move"])
+                    if state["current_player"] == 1
+                    else action
                 )
                 p1_move = (
-                    action if state["current_player"] == 1 else str(state["pending_move"])
+                    action
+                    if state["current_player"] == 1
+                    else str(state["pending_move"])
                 )
 
                 result = self._resolve_round(p0_move, p1_move)
@@ -120,7 +126,9 @@ class RPSGame(BaseGame[RPSState]):
                     else:
                         new_state_dict["winner"] = -1
                 else:
-                    new_state_dict["current_player"] = (new_state_dict["round_number"] + 1) % 2
+                    new_state_dict["current_player"] = (
+                        new_state_dict["round_number"] + 1
+                    ) % 2
 
             return new_state_dict
 
@@ -185,7 +193,9 @@ class RPSGame(BaseGame[RPSState]):
             return state.get("winner") is not None
         return state.winner is not None
 
-    def get_reward(self, state: Union[RPSState, Dict[str, Any]], player_id: int) -> float:
+    def get_reward(
+        self, state: Union[RPSState, Dict[str, Any]], player_id: int
+    ) -> float:
         if isinstance(state, dict):
             winner = state.get("winner")
             if winner is None:
@@ -200,7 +210,9 @@ class RPSGame(BaseGame[RPSState]):
             return 0.0
         return 1.0 if state.winner == player_id else -1.0
 
-    def get_observation(self, state: Union[RPSState, Dict[str, Any]], player_id: int) -> dict:
+    def get_observation(
+        self, state: Union[RPSState, Dict[str, Any]], player_id: int
+    ) -> dict:
         """Return a filtered dictionary of the state visible to a specific player."""
         if isinstance(state, dict):
             obs = {
@@ -217,13 +229,16 @@ class RPSGame(BaseGame[RPSState]):
             }
         else:
             obs = state.model_dump()
-            
+
         opp_id = 1 - player_id
         # Mask opponent's deck: AI must reconstruct this from history if it wants to simulate
         obs["decks"][opp_id] = {"rock": -1, "paper": -1, "scissors": -1}
 
         # Hide pending move if it belongs to the opponent (i.e. it is currently our turn to respond)
-        if obs.get("pending_move") is not None and obs.get("current_player") == player_id:
+        if (
+            obs.get("pending_move") is not None
+            and obs.get("current_player") == player_id
+        ):
             obs["pending_move"] = "HIDDEN"
 
         return obs
