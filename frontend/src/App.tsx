@@ -46,6 +46,7 @@ function App() {
   const [selectedGameKey, setSelectedGameKey] = useState<string>('tictactoe');
   const [selectedStrategyPath, setSelectedStrategyPath] = useState<string>('random');
   const [humanPlayerId, setHumanPlayerId] = useState<number>(0);
+  const [timeLimit, setTimeLimit] = useState<number>(0.2); // Default to 200ms
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -121,7 +122,8 @@ function App() {
         body: JSON.stringify({
           game_key: selectedGameKey,
           opponent_type: selectedStrategyPath,
-          player_id: humanPlayerId
+          player_id: humanPlayerId,
+          time_limit: timeLimit
         })
       });
 
@@ -434,6 +436,34 @@ function App() {
                 </div>
               </div>
 
+              {/* Strategy Time Restriction Selector */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <label style={{ fontSize: '0.9rem', color: '#9CA3AF', fontWeight: 'bold', display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Opponent Move Time Limit</span>
+                  <span style={{ color: 'var(--color-neon-teal)' }}>{Math.round(timeLimit * 1000)} ms</span>
+                </label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <input 
+                    type="range" 
+                    min="0.05" 
+                    max="2.00" 
+                    step="0.05" 
+                    value={timeLimit} 
+                    onChange={(e) => setTimeLimit(parseFloat(e.target.value))}
+                    style={{ 
+                      flex: 1,
+                      accentColor: 'var(--color-neon-teal)',
+                      cursor: 'pointer'
+                    }}
+                  />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: '#6B7280' }}>
+                  <span>50 ms</span>
+                  <span>1000 ms</span>
+                  <span>2000 ms</span>
+                </div>
+              </div>
+
               <div style={{ borderTop: '1px solid var(--border-glass)', paddingTop: '20px' }}>
                 <button 
                   className="btn-primary" 
@@ -452,9 +482,9 @@ function App() {
           /* BATTLE ROOM VIEW                                                          */
           /* ========================================================================= */
           <div style={{ 
-            display: 'grid', 
-            gridTemplateColumns: 'minmax(320px, 1.4fr) minmax(280px, 1fr)', 
-            gap: '24px',
+            display: 'flex', 
+            justifyContent: 'center', 
+            alignItems: 'center',
             flex: 1,
             height: 'calc(100vh - 120px)'
           }}>
@@ -465,7 +495,12 @@ function App() {
               flexDirection: 'column', 
               justifyContent: 'center', 
               alignItems: 'center',
-              position: 'relative'
+              position: 'relative',
+              width: '100%',
+              maxWidth: '800px',
+              height: '100%',
+              maxHeight: '600px',
+              padding: '24px'
             }}>
               
               {/* Load indicator Overlay */}
@@ -504,70 +539,6 @@ function App() {
                   );
                 })()
               )}
-            </div>
-
-            {/* BATTLE RIGHT PANEL: Logs and ASCII view */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', height: '100%' }}>
-              
-              {/* 1. History log */}
-              <div className="glass-panel" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: '180px' }}>
-                <h3 style={{ fontSize: '0.95rem', color: '#9CA3AF', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Battle History Logs
-                </h3>
-                
-                <div style={{ 
-                  flex: 1, 
-                  overflowY: 'auto', 
-                  background: 'rgba(10, 15, 25, 0.7)', 
-                  border: '1px solid var(--border-glass)',
-                  borderRadius: '8px',
-                  padding: '12px',
-                  fontFamily: 'var(--font-family-body)',
-                  fontSize: '0.85rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '8px'
-                }}>
-                  {sessionStatus?.history_log.map((log, index) => {
-                    const isYou = log.startsWith("You played:");
-                    const isAI = log.startsWith("Opponent (AI)");
-                    const color = isYou ? '#60A5FA' : isAI ? '#F87171' : '#A78BFA';
-                    
-                    return (
-                      <div key={index} style={{ borderBottom: '1px solid rgba(255,255,255,0.02)', paddingBottom: '4px' }}>
-                        <span style={{ color, fontWeight: 'bold' }}>
-                          {isYou ? '👤 ' : isAI ? '🤖 ' : '⚙️ '}
-                        </span>
-                        <span style={{ color: isYou || isAI ? '#E5E7EB' : 'var(--text-secondary)' }}>{log}</span>
-                      </div>
-                    );
-                  })}
-                  <div ref={logEndRef} />
-                </div>
-              </div>
-
-              {/* 2. Raw ASCII visualization */}
-              <div className="glass-panel" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: '180px' }}>
-                <h3 style={{ fontSize: '0.95rem', color: '#9CA3AF', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Raw Engine Context (ASCII Art)
-                </h3>
-                <pre style={{
-                  flex: 1,
-                  overflow: 'auto',
-                  background: '#04060A',
-                  border: '1px solid var(--border-glass)',
-                  borderRadius: '8px',
-                  padding: '12px',
-                  fontFamily: 'monospace',
-                  fontSize: '0.8rem',
-                  color: 'var(--color-success)',
-                  lineHeight: '1.4',
-                  whiteSpace: 'pre'
-                }}>
-                  {sessionStatus?.rendered}
-                </pre>
-              </div>
-
             </div>
 
           </div>

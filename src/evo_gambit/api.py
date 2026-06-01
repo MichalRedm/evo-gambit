@@ -43,6 +43,7 @@ class SessionCreateRequest(BaseModel):
     game_key: str
     opponent_type: str  # "random" or a path to strategy json
     player_id: int = 0  # 0 or 1 (whether human is Player 0 or Player 1)
+    time_limit: float = 0.2  # Time restriction of a strategy for making a move, in seconds
 
 
 class ActionRequest(BaseModel):
@@ -54,7 +55,7 @@ class ActionRequest(BaseModel):
 
 def scan_strategies(game_key: str) -> List[Dict[str, Any]]:
     """
-    Scans the evolved_strategies/{game_key} directory for candidates.
+    Scans the evolved_strategies/{game_key} directory for candidates, and benchmarks directory.
     Returns metadata about found strategies.
     """
     strategies = []
@@ -73,91 +74,115 @@ def scan_strategies(game_key: str) -> List[Dict[str, Any]]:
         }
     )
 
-    base_dir = os.path.join("evolved_strategies", game_key)
-    if not os.path.exists(base_dir):
-        return strategies
-
-    # Scan directories
-    try:
-        for run_dir in os.listdir(base_dir):
-            run_path = os.path.join(base_dir, run_dir)
-            if not os.path.isdir(run_path):
-                continue
-
-            # Look for best_strategy.json
-            best_json_path = os.path.join(run_path, "best_strategy.json")
-            if os.path.exists(best_json_path):
-                try:
-                    cand = StrategyCandidate.load_json(best_json_path)
-                    strategies.append(
-                        {
-                            "name": f"Best Strat ({run_dir})",
-                            "path": best_json_path,
-                            "elo": cand.fitness.values[0]
-                            if cand.fitness.valid
-                            else 1200.0,
-                            "archetype": cand.archetype,
-                            "explanation": cand.explanation,
-                            "generation": cand.generation,
-                            "age": cand.age,
-                            "run_timestamp": run_dir,
-                        }
-                    )
-                except Exception as e:
-                    logger.error(f"Error loading {best_json_path}: {e}")
-
-            # Also scan candidates.jsonl to find candidates if wanted
-            candidates_path = os.path.join(run_path, "candidates.jsonl")
-            if os.path.exists(candidates_path):
-                import json
-
-                try:
-                    # Load up to 5 best candidates from candidates.jsonl
-                    cands = []
-                    with open(candidates_path, "r", encoding="utf-8") as f:
-                        for line in f:
-                            if not line.strip():
-                                continue
-                            rec = json.loads(line)
-                            if (
-                                rec.get("status") == "valid"
-                                and rec.get("elo") is not None
-                            ):
-                                cands.append(rec)
-
-                    # Sort candidates by Elo and take top unique ones
-                    cands.sort(key=lambda x: x["elo"], reverse=True)
-                    seen_archetypes = set()
-                    added_count = 0
-                    for c in cands:
-                        if (
-                            c["archetype"] in seen_archetypes
-                            or c["archetype"] == "Random Player"
-                        ):
-                            continue
-                        seen_archetypes.add(c["archetype"])
-
+    # Scan benchmarks/{game_key} if exists
+    bench_dir = os.path.join("benchmarks", game_key)
+    if os.path.exists(bench_dir):
+        try:
+            for item in os.listdir(bench_dir):
+                if item.endswith(".json"):
+                    item_path = os.path.join(bench_dir, item)
+                    try:
+                        cand = StrategyCandidate.load_json(item_path)
                         strategies.append(
                             {
-                                "name": f"{c['archetype']} (Candidate - {run_dir})",
-                                "path": f"candidate:{candidates_path}:{c['elo']}",
-                                "elo": c["elo"],
-                                "archetype": c["archetype"],
-                                "explanation": c["explanation"],
-                                "generation": 0,
-                                "age": 0,
-                                "run_timestamp": run_dir,
-                                "code": c["code"],  # Cache the code to load directly
+                                "name": f"{cand.archetype} (Benchmark)",
+                                "path": item_path,
+                                "elo": cand.fitness.values[0] if cand.fitness.valid else 1300.0,
+                                "archetype": cand.archetype,
+                                "explanation": cand.explanation,
+                                "generation": cand.generation,
+                                "age": cand.age,
+                                "run_timestamp": "Benchmark",
                             }
                         )
-                        added_count += 1
-                        if added_count >= 3:
-                            break
-                except Exception as e:
-                    logger.error(f"Error reading candidates.jsonl in {run_path}: {e}")
+                    except Exception as e:
+                        logger.error(f"Error loading benchmark {item_path}: {e}")
+        except Exception as e:
+            logger.error(f"Error listing benchmarks directory {bench_dir}: {e}")
 
-    except Exception as e:
-        logger.error(f"Failed to scan strategies: {e}")
+    base_dir = os.path.join("evolved_strategies", game_key)
+    if os.path.exists(base_dir):
+        # Scan directories
+        try:
+            for run_dir in os.listdir(base_dir):
+                run_path = os.path.join(base_dir, run_dir)
+                if not os.path.isdir(run_path):
+                    continue
+
+                # Look for best_strategy.json
+                best_json_path = os.path.join(run_path, "best_strategy.json")
+                if os.path.exists(best_json_path):
+                    try:
+                        cand = StrategyCandidate.load_json(best_json_path)
+                        strategies.append(
+                            {
+                                "name": f"Best Strat ({run_dir})",
+                                "path": best_json_path,
+                                "elo": cand.fitness.values[0]
+                                if cand.fitness.valid
+                                else 1200.0,
+                                "archetype": cand.archetype,
+                                "explanation": cand.explanation,
+                                "generation": cand.generation,
+                                "age": cand.age,
+                                "run_timestamp": run_dir,
+                            }
+                        )
+                    except Exception as e:
+                        logger.error(f"Error loading {best_json_path}: {e}")
+
+                # Also scan candidates.jsonl to find candidates if wanted
+                candidates_path = os.path.join(run_path, "candidates.jsonl")
+                if os.path.exists(candidates_path):
+                    import json
+
+                    try:
+                        # Load up to 5 best candidates from candidates.jsonl
+                        cands = []
+                        with open(candidates_path, "r", encoding="utf-8") as f:
+                            for line in f:
+                                if not line.strip():
+                                    continue
+                                rec = json.loads(line)
+                                if (
+                                    rec.get("status") == "valid"
+                                    and rec.get("elo") is not None
+                                ):
+                                    cands.append(rec)
+
+                        # Sort candidates by Elo and take top unique ones
+                        cands.sort(key=lambda x: x["elo"], reverse=True)
+                        seen_archetypes = set()
+                        added_count = 0
+                        for c in cands:
+                            if (
+                                c["archetype"] in seen_archetypes
+                                or c["archetype"] == "Random Player"
+                            ):
+                                continue
+                            seen_archetypes.add(c["archetype"])
+
+                            strategies.append(
+                                {
+                                    "name": f"{c['archetype']} (Candidate - {run_dir})",
+                                    "path": f"candidate:{candidates_path}:{c['elo']}",
+                                    "elo": c["elo"],
+                                    "archetype": c["archetype"],
+                                    "explanation": c["explanation"],
+                                    "generation": 0,
+                                    "age": 0,
+                                    "run_timestamp": run_dir,
+                                    "code": c["code"],  # Cache the code to load directly
+                                }
+                            )
+                            added_count += 1
+                            if added_count >= 3:
+                                break
+                    except Exception as e:
+                        logger.error(f"Error reading candidates.jsonl in {run_path}: {e}")
+
+        except Exception as e:
+            logger.error(f"Failed to scan strategies: {e}")
 
     # Sort all by Elo descending (putting random baseline at the end if it has low Elo)
     strategies.sort(key=lambda x: float(cast(float, x["elo"])), reverse=True)
@@ -201,6 +226,7 @@ def run_ai_turn_if_needed(session_id: str):
     opponent_mem = session["opponent_mem"]
     human_player_id = session["human_player_id"]
     ai_player_id = 1 - human_player_id
+    time_limit = session.get("time_limit", 0.2)
 
     # Game loop for AI
     # Runs as long as game is not terminal and current player is the AI
@@ -227,7 +253,7 @@ def run_ai_turn_if_needed(session_id: str):
                 execute_with_timeout(
                     opponent_select_action,
                     (obs_dict, moves, game_proxy, decision, opponent_mem),
-                    0.2,  # 200ms time limit
+                    time_limit,
                 )
             best_move = decision.get()
         except Exception as e:
@@ -385,6 +411,7 @@ def create_session(req: SessionCreateRequest):
         "token": session_id,
         "game_key": req.game_key,
         "history_log": ["Game started! Go get them."],
+        "time_limit": req.time_limit,
     }
 
     # If AI goes first, run its turn
