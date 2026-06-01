@@ -4,7 +4,7 @@ import sys
 import time
 import math
 import random
-from typing import List, Dict, Any, Callable
+from typing import List, Dict, Any, Callable, cast
 from pydantic import BaseModel
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
@@ -160,7 +160,7 @@ def scan_strategies(game_key: str) -> List[Dict[str, Any]]:
         logger.error(f"Failed to scan strategies: {e}")
 
     # Sort all by Elo descending (putting random baseline at the end if it has low Elo)
-    strategies.sort(key=lambda x: x["elo"], reverse=True)
+    strategies.sort(key=lambda x: float(cast(float, x["elo"])), reverse=True)
     return strategies
 
 

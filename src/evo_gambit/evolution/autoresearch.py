@@ -1,4 +1,4 @@
-from typing import Optional, Any
+from typing import Optional, Any, Dict
 from loguru import logger
 
 from evo_gambit.evolution.engine import (
@@ -120,7 +120,7 @@ class AutoresearchEngine:
         self.journal = ResearchJournal()
         self.best_strategy: Optional[StrategyCandidate] = None
         self.max_concept_strikes = max_concept_strikes
-        self.concept_failure_counts = {}
+        self.concept_failure_counts: Dict[str, int] = {}
 
     async def search(
         self,

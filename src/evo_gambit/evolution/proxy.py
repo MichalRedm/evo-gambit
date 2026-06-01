@@ -1,4 +1,5 @@
-from typing import Any, List, Dict
+from typing import Any, List, Dict, cast
+from ..game.base import BaseGame
 
 
 class StrategyTimeout(BaseException):
@@ -14,7 +15,7 @@ class GameProxy:
     Optimized for dictionary-based zero-overhead fast paths.
     """
 
-    def __init__(self, game: Any):
+    def __init__(self, game: BaseGame):
         self.game = game
 
     def _ensure_obj(self, state: Any) -> Any:
@@ -25,10 +26,10 @@ class GameProxy:
     def get_legal_actions(self, state: Any) -> List[Any]:
         if isinstance(state, dict):
             try:
-                return self.game.get_legal_actions(state)
+                return cast(List[Any], self.game.get_legal_actions(state))
             except Exception:
                 pass
-        return self.game.get_legal_actions(self._ensure_obj(state))
+        return cast(List[Any], self.game.get_legal_actions(self._ensure_obj(state)))
 
     def apply_action(self, state: Any, action: Any) -> Dict[str, Any]:
         # Returns a dict to keep the interface consistent for the LLM
@@ -36,28 +37,30 @@ class GameProxy:
             try:
                 new_state = self.game.apply_action(state, action)
                 if isinstance(new_state, dict):
-                    return new_state
-                return new_state.model_dump()
+                    return cast(Dict[str, Any], new_state)
+                return cast(Dict[str, Any], new_state.model_dump())
             except Exception:
                 pass
         new_state = self.game.apply_action(self._ensure_obj(state), action)
-        return new_state.model_dump()
+        if isinstance(new_state, dict):
+            return cast(Dict[str, Any], new_state)
+        return cast(Dict[str, Any], new_state.model_dump())
 
     def is_terminal(self, state: Any) -> bool:
         if isinstance(state, dict):
             try:
-                return self.game.is_terminal(state)
+                return cast(bool, self.game.is_terminal(state))
             except Exception:
                 pass
-        return self.game.is_terminal(self._ensure_obj(state))
+        return cast(bool, self.game.is_terminal(self._ensure_obj(state)))
 
     def get_reward(self, state: Any, player_id: int) -> float:
         if isinstance(state, dict):
             try:
-                return self.game.get_reward(state, player_id)
+                return cast(float, self.game.get_reward(state, player_id))
             except Exception:
                 pass
-        return self.game.get_reward(self._ensure_obj(state), player_id)
+        return cast(float, self.game.get_reward(self._ensure_obj(state), player_id))
 
     def __getattr__(self, name: str) -> Any:
         # Delegate any other game-specific methods (e.g., get_all_lines) to the game object
