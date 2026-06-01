@@ -4,14 +4,16 @@ When implementing a new game for the `evo-gambit` platform, follow these strict 
 
 ## 1. Core Abstractions
 - **State Management**: Inherit from `evo_gambit.game.base.GameState` (which uses Pydantic). Define all game-specific state variables clearly.
-- **Logic**: Inherit from `evo_gambit.game.base.BaseGame`. Implement all abstract methods:
-    - `get_initial_state()`
-    - `get_legal_actions(state)`
-    - `apply_action(state, action)`
-    - `is_terminal(state)`
-    - `get_reward(state, player_id)`
-    - `get_rules()`
-    - `render(state, viewer_id=None)`
+- **Logic**: Inherit from `evo_gambit.game.base.BaseGame[S]`, where `S` is your specific `GameState` subclass. Implement all abstract methods using `Union[S, Dict[str, Any]]` for state parameters to support high-performance simulation paths:
+    - `get_initial_state() -> S`
+    - `get_legal_actions(state: Union[S, Dict[str, Any]]) -> List[Any]`
+    - `apply_action(state: Union[S, Dict[str, Any]], action: Any) -> Union[S, Dict[str, Any]]`
+    - `is_terminal(state: Union[S, Dict[str, Any]]) -> bool`
+    - `get_reward(state: Union[S, Dict[str, Any]], player_id: int) -> float`
+    - `get_observation(state: Union[S, Dict[str, Any]], player_id: int) -> dict`
+    - `get_simulation_state(observation: dict) -> S`
+    - `get_rules() -> str`
+    - `render(state: S, viewer_id: Optional[int] = None) -> str`
 
 ## 2. Performance Optimization
 - **State Copying**: Avoid using `state.model_copy(deep=True)` in the `apply_action` method, especially for complex states. It is extremely slow for nested Pydantic models.

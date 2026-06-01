@@ -202,21 +202,21 @@ def _make_autoresearch_engine() -> AutoresearchEngine:
     operators = LLMAutoresearchOperators(
         llm=mock_llm, game_context=game.get_rules(), game=game
     )
-    operators.initialize = AsyncMock(
+    operators.initialize = AsyncMock(  # type: ignore[method-assign]
         return_value=StrategyOutput(
             archetype_name="Seed",
             explanation="Baseline seed",
             code="def select_action(observation, legal_actions, engine, decision, memory): decision.update(legal_actions[0])",
         )
     )
-    operators.generate_autoresearch_strategy = AsyncMock(
+    operators.generate_autoresearch_strategy = AsyncMock(  # type: ignore[method-assign]
         return_value=StrategyOutput(
             archetype_name="Defensive Rock",
             explanation="Always rock",
             code="def select_action(observation, legal_actions, engine, decision, memory): decision.update(legal_actions[0])",
         )
     )
-    operators.update_research_journal = AsyncMock(
+    operators.update_research_journal = AsyncMock(  # type: ignore[method-assign]
         return_value=ResearchJournal(
             lessons_learned=["Rock is good"],
             failed_hypotheses=[],
@@ -265,7 +265,7 @@ async def test_autoresearch_token_limit_triggers_before_first_iteration():
     # Should return the seed strategy without running any iterations
     assert best is not None
     # The generate_autoresearch_strategy mock should NOT have been called
-    engine.operators.generate_autoresearch_strategy.assert_not_called()
+    engine.operators.generate_autoresearch_strategy.assert_not_called()  # type: ignore[attr-defined]
 
 
 @pytest.mark.asyncio
@@ -281,7 +281,7 @@ async def test_autoresearch_token_limit_zero_skips_all_iterations():
         best = await engine.search(iters=10, max_tokens=0)
 
     assert best is not None
-    engine.operators.generate_autoresearch_strategy.assert_not_called()
+    engine.operators.generate_autoresearch_strategy.assert_not_called()  # type: ignore[attr-defined]
 
 
 # ---------------------------------------------------------------------------

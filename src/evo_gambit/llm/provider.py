@@ -23,7 +23,7 @@ def litellm_success_callback(
     """Callback for successful LiteLLM requests."""
     logger.debug(f"LiteLLM Success: {kwargs.get('model')}")
     usage = getattr(response_obj, "usage", {})
-    usage_dict = {}
+    usage_dict: Dict[str, Any] = {}
     if usage:
         usage_dict = usage.model_dump() if hasattr(usage, "model_dump") else usage
 
@@ -173,6 +173,9 @@ class LiteLLM(BaseLLM):
                     raise RuntimeError(
                         f"LiteLLM generation failed for {self.model_name}: {str(e)}"
                     )
+        raise RuntimeError(
+            f"LiteLLM generation failed for {self.model_name}: Max retries exceeded"
+        )
 
     async def generate_structured(
         self,
@@ -223,7 +226,7 @@ class LiteLLM(BaseLLM):
 
                 # Extract usage dict from completion
                 usage = getattr(completion, "usage", {})
-                usage_dict = (
+                usage_dict: Dict[str, Any] = (
                     usage.model_dump() if hasattr(usage, "model_dump") else usage
                 )
 

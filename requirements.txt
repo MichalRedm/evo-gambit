@@ -7,3 +7,4 @@ google-generativeai
 litellm
 pytest
 pytest-asyncio
+mypy

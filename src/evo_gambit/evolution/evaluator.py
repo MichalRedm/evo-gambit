@@ -2,7 +2,7 @@ import random
 import math
 import sys
 import time
-from typing import Any, List, Dict, Tuple, Callable
+from typing import Any, List, Dict, Tuple, Callable, cast
 from loguru import logger
 from .decision import Decision
 from .engine import StrategyCandidate, EloEvaluator, RandomCandidate, HallOfFame
@@ -98,7 +98,7 @@ class StrategyEvaluator:
                 try:
                     if current_select:
                         self.execute_with_timeout(
-                            current_select,
+                            cast(Callable, current_select),
                             (obs_dict, moves, game_proxy, decision, current_mem),
                             self.time_limit,
                         )

@@ -1,14 +1,16 @@
 import asyncio
-from typing import Optional
+from typing import Optional, Any, List, cast
 import sys
+import time
 
 import typer
 from rich.console import Console
 from rich.table import Table
 from rich import box
-from rich.progress import Progress, SpinnerColumn, TextColumn
+from rich.progress import Progress, SpinnerColumn, TextColumn, TaskID
 from rich.panel import Panel
 from rich.syntax import Syntax
+from rich.live import Live
 from dotenv import load_dotenv
 
 from evo_gambit.game import RPSGame, CheaterGame, TicTacToeGame
@@ -18,8 +20,8 @@ from evo_gambit.llm.factory import LLMProviderFactory
 from evo_gambit.llm.stats import global_usage_tracker
 
 # Force UTF-8 for Windows compatibility and rich formatting
-if sys.platform == "win32":
-    sys.stdout.reconfigure(encoding="utf-8")
+if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
+    cast(Any, sys.stdout).reconfigure(encoding="utf-8")
 
 app = typer.Typer(help="Evo-Gambit: Evolving game strategies using LLMs")
 console = Console(force_terminal=True)
@@ -29,29 +31,28 @@ class Dashboard:
     """Manages the Rich Live dashboard for a high-level overview of the evolution process."""
 
     def __init__(self, game_key: str, model: str):
-        from rich.live import Live
-        import time
-
         self.game_key = game_key
         self.model = model
-        self.start_time = time.time()
-        self.generation = "N/A"
-        self.best_elo = "N/A"
-        self.tokens = 0
-        self.requests = 0
-        self.journal = None
-        self.activities = []
-        self.current_action = "Initializing..."
-        self.best_strategy_name = "None"
+        self.start_time: float = time.time()
+        self.generation: str = "N/A"
+        self.best_elo: str = "N/A"
+        self.tokens: int = 0
+        self.requests: int = 0
+        self.journal: Optional[Any] = None
+        self.activities: List[str] = []
+        self.current_action: str = "Initializing..."
+        self.best_strategy_name: str = "None"
 
         self.progress = Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
             console=console,
         )
-        self.task_id = self.progress.add_task("Initializing...", total=None)
+        self.task_id: TaskID = self.progress.add_task("Initializing...", total=None)
 
-        self.layout = self._create_layout()
+        from rich.layout import Layout
+
+        self.layout: Layout = self._create_layout()
         self.live = Live(
             self.layout, console=console, refresh_per_second=4, screen=False
         )
@@ -471,15 +472,16 @@ async def async_run(
                 f" | [yellow]Tokens: {global_usage_tracker.total_tokens:,}[/yellow]"
             )
 
-            _active_dashboard.update_stats(
-                generation=current_description,
-                best_elo=last_best_elo,
-                best_name=best_name,
-            )
-            _active_dashboard.progress.update(
-                _active_dashboard.task_id, description=status
-            )
-            _active_dashboard.refresh_layout()
+            if _active_dashboard:
+                _active_dashboard.update_stats(
+                    generation=current_description,
+                    best_elo=last_best_elo,
+                    best_name=best_name,
+                )
+                _active_dashboard.progress.update(
+                    _active_dashboard.task_id, description=status
+                )
+                _active_dashboard.refresh_layout()
 
         # Update progress on every LLM usage update
         global_usage_tracker.register_callback(
@@ -898,15 +900,16 @@ async def async_autoresearch(
                 f" | [yellow]Tokens: {global_usage_tracker.total_tokens:,}[/yellow]"
             )
 
-            _active_dashboard.update_stats(
-                generation=current_description,
-                best_elo=last_best_elo,
-                best_name=best_name,
-            )
-            _active_dashboard.progress.update(
-                _active_dashboard.task_id, description=status
-            )
-            _active_dashboard.refresh_layout()
+            if _active_dashboard:
+                _active_dashboard.update_stats(
+                    generation=current_description,
+                    best_elo=last_best_elo,
+                    best_name=best_name,
+                )
+                _active_dashboard.progress.update(
+                    _active_dashboard.task_id, description=status
+                )
+                _active_dashboard.refresh_layout()
 
         # Update progress on every LLM usage update
         global_usage_tracker.register_callback(

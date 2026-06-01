@@ -10,6 +10,7 @@
 - Ensure all tests pass: `pytest`.
 - Ensure `ruff check .` passes.
 - Ensure `ruff format --check .` passes.
+- Ensure `mypy src tests` passes.
 
 ## GitHub Actions
 - All PRs and pushes to `main` must pass the `ci.yml` workflow.

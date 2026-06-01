@@ -94,6 +94,8 @@ class StrategyCandidate:
         self.generation: int = generation
         self.age: int = age
         self.last_improved_generation: int = last_improved_generation
+        self._old_elo: float = 0.0
+        self._origin: str = "unknown"
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert strategy to a serializable dictionary."""
@@ -360,7 +362,7 @@ class EvolutionEngine:
 
     async def evolve_generation(
         self,
-        initial_population: List[StrategyCandidate] = None,
+        initial_population: Optional[List[StrategyCandidate]] = None,
         gen_idx: int = 0,
         candidate_callback: Optional[Any] = None,
     ):
