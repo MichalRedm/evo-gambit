@@ -50,9 +50,13 @@ async def test_autoresearch_engine_search():
 
     # Candidate generation result
     mock_candidate_output = StrategyOutput(
+        # Implementing a simple tie-breaker to avoid Flatline Detection
         archetype_name="Defensive Rock",
         explanation="Prioritizes playing Rock as a defensive option.",
-        code="def select_action(observation, legal_actions, engine, decision, memory): decision.update(legal_actions[0])",
+        code="""def select_action(observation, legal_actions, engine, decision, memory):
+    # Tie-breaker to prevent flatline detection
+    my_move = "R" if "R" in legal_actions else legal_actions[hash(str(observation)) % len(legal_actions)]
+    decision.update(my_move)"""
     )
 
     # Iteration update result
@@ -80,7 +84,9 @@ async def test_autoresearch_engine_search():
         return_value=StrategyOutput(
             archetype_name="Seed strategy",
             explanation="Initial random/balanced seed",
-            code="def select_action(observation, legal_actions, engine, decision, memory): decision.update(legal_actions[0])",
+            code="""def select_action(observation, legal_actions, engine, decision, memory):
+    my_move = legal_actions[hash(str(observation)) % len(legal_actions)]
+    decision.update(my_move)"""
         )
     )
 

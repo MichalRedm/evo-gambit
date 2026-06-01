@@ -123,7 +123,8 @@ def test_dry_run_success():
 
     valid_code = """
 def select_action(observation, legal_actions, engine, decision, memory):
-    decision.update(legal_actions[0])
+    my_move = legal_actions[hash(str(observation)) % len(legal_actions)]
+    decision.update(my_move)
 """
     # Should compile and execute on states without error
     validator.dry_run(valid_code)
@@ -137,7 +138,8 @@ def test_dry_run_runtime_exception():
     buggy_code = """
 def select_action(observation, legal_actions, engine, decision, memory):
     x = undefined_variable
-    decision.update(legal_actions[0])
+    my_move = legal_actions[hash(str(observation)) % len(legal_actions)]
+    decision.update(my_move)
 """
     with pytest.raises(StrategyValidationError) as exc:
         validator.dry_run(buggy_code)
@@ -176,7 +178,7 @@ async def test_operator_self_correction_retry():
     output2 = StrategyOutput(
         archetype_name="Fixed Archetype",
         explanation="Repaired syntax error",
-        code="def select_action(observation, legal_actions, engine, decision, memory):\n    decision.update(legal_actions[0])",
+        code="def select_action(observation, legal_actions, engine, decision, memory):\n    my_move = legal_actions[hash(str(observation)) % len(legal_actions)]\n    decision.update(my_move)",
     )
 
     # LiteLLM generate_structured is async
@@ -206,7 +208,8 @@ def test_dry_run_anytime_strategy_success():
     anytime_code = """
 def select_action(observation, legal_actions, engine, decision, memory):
     import time
-    decision.update(legal_actions[0])
+    my_move = legal_actions[hash(str(observation)) % len(legal_actions)]
+    decision.update(my_move)
     start = time.time()
     while time.time() - start < 0.1:
         pass

@@ -415,6 +415,8 @@ class GameProxy:
         # 3. Dry-run strategy on all valid gathered states
         game_proxy = GameProxy(self.game)
 
+        dry_run_results = []
+
         for idx, state in enumerate(states_to_test):
             if self.game.is_terminal(state):
                 continue
@@ -466,6 +468,31 @@ class GameProxy:
                     f"Selected move: {chosen_move}\n"
                     f"Legal moves: {moves}"
                 )
+
+            dry_run_results.append({
+                "chosen": chosen_move,
+                "first_legal": moves[0],
+                "num_moves": len(moves)
+            })
+
+        # 4. Game-Agnostic Flatline Detection
+        # If the strategy always outputs the first legal move across all tested non-terminal states
+        # (and there were multiple options available), it is highly likely that search/heuristic evaluations
+        # are flatlining (e.g., returning 0.0) and defaulting to index 0.
+        multi_choice_dry_runs = [r for r in dry_run_results if r["num_moves"] > 1]
+        if multi_choice_dry_runs:
+            always_first = all(r["chosen"] == r["first_legal"] for r in multi_choice_dry_runs)
+            if always_first:
+                raise StrategyValidationError(
+                    "Potential Flatline Vulnerability: The strategy selected the first available move "
+                    "(`legal_actions[0]`) across all diverse dry-run test boards. This usually indicates that "
+                    "your minimax evaluations or heuristic weights are returning identical flat scores (e.g. 0.0) "
+                    "across all candidate moves, causing standard comparison loops (e.g. `score > best_score`) "
+                    "to fall back to index 0.\n"
+                    "Please implement a non-zero positional heuristic, distance-to-center metric, or a robust tie-breaker "
+                    "to ensure the strategy selects active, strategic decisions."
+                )
+
 
     def validate(self, code: str) -> Tuple[bool, str, Optional[str]]:
         """

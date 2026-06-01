@@ -45,6 +45,11 @@ Your task is to implement the `select_action(observation, legal_actions, engine,
 - **Dict vs Model:** The `observation` and child states are dictionaries. If you need to access fields, use string keys (e.g., `state["board"]`). Do NOT use attribute access (e.g., `state.board`).
 - **Function Type Hints:** If you define helper functions, use explicit type hints for arguments and return types to help mypy.
 
+### **Game-Agnostic & Anti-Hardcoding Guardrails (CRITICAL)**:
+- **Rule 6 (No Game-Specific Assumptions):** Never assume actions are indexable lists/tuples of coordinates (like `action[0]`, `action[1]`) or hardcode specific cell indices (e.g., `CENTER_CELL = 40`) or hardcode token strings (e.g. `"X"`, `"O"`). Keep your code generic by dynamically inspecting the legal action format and observation keys.
+- **Rule 7 (Avoid Flatline/First-Action-Fallback Bug):** In non-terminal states, searches or heuristics often evaluate moves to identical values (e.g. `0.0` or empty line scores). When this happens, strict comparison loops (like `if score > best_score:`) will default to playing the very first element of the legal action list (e.g., cell 0). You **MUST** implement a robust tie-breaker heuristic (e.g. random choice, center-proximity/weighting based on dynamic state size, or a non-zero positional heuristic fallback) to ensure the strategy makes smart, active decisions instead of passive, repetitive corner/first-index plays.
+
+
 ### **Output Format (CRITICAL)**
 You MUST wrap your entire response inside the following XML-like tags. Place the archetype name, the strategic explanation, and the raw Python code strictly within their respective tags as shown below. Do NOT escape quotes, newlines, or backslashes. Write them completely unescaped and natively.
 
