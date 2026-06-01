@@ -256,8 +256,11 @@ def run_ai_turn_if_needed(session_id: str):
                     time_limit,
                 )
             best_move = decision.get()
-        except (Exception, StrategyTimeout) as e:
-            logger.error(f"Opponent strategy threw an exception or timed out: {e}")
+        except StrategyTimeout:
+            logger.info("Opponent strategy reached its time limit, retrieving best anytime decision.")
+            best_move = decision.get()
+        except Exception as e:
+            logger.error(f"Opponent strategy threw an exception: {e}")
             best_move = decision.get()
 
         # Fallback to random if decision is invalid or empty
