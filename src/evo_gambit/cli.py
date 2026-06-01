@@ -4,7 +4,7 @@ import sys
 import time
 
 import typer
-from rich.console import Console
+from rich.console import Console, Group
 from rich.table import Table
 from rich import box
 from rich.progress import Progress, SpinnerColumn, TextColumn, TaskID
@@ -54,7 +54,7 @@ class Dashboard:
 
         self.layout: Layout = self._create_layout()
         self.live = Live(
-            self.layout, console=console, refresh_per_second=4, screen=False
+            self.layout, console=console, refresh_per_second=4, screen=True
         )
 
     def _create_layout(self):
@@ -157,7 +157,11 @@ class Dashboard:
         activity_text = "\n".join(self.activities)
         self.layout["footer"].update(
             Panel(
-                f"{activity_text}\n\n{self.progress.get_renderable()}",
+                Group(
+                    activity_text,
+                    "",
+                    self.progress.get_renderable(),
+                ),
                 title="[bold]Activity[/bold]",
                 border_style="dim",
             )
