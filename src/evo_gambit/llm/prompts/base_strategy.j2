@@ -1,68 +1,88 @@
-### **CRITICAL: Security & Module Restrictions**
+{% if language == 'cpp' %}
+### **CRITICAL: Security & Header Restrictions (C++)**
+- **NEVER** use `#include <fstream>`, `#include <thread>`, or `#include <chrono>`.
+- **ONLY** use standard utility headers: `<vector>`, `<string>`, `<iostream>`, `<algorithm>`, `<cmath>`, `<map>`, `<set>`, `<unordered_map>`, `<unordered_set>`, `<random>`.
+- **`json.hpp`** and **`game.hpp`** are already included in the environment.
+
+## Strategy Implementation API (C++)
+
+Your task is to implement the `select_action` function.
+
+**Function Signature:**
+```cpp
+void select_action(const json& observation, const vector<int>& legal_actions, GameProxy& engine, Decision& decision, json& memory)
+```
+
+### Arguments (C++):
+- `observation` (json): The current state of the game. Use `observation["field"]` to access data.
+- `legal_actions` (vector<int>): A list of valid move indices.
+- `engine` (GameProxy&): The simulator proxy.
+    - `engine.get_legal_actions(json state) -> vector<int>`
+    - `engine.apply_action(json state, int action) -> json`
+    - `engine.is_terminal(json state) -> bool`
+    - `engine.get_reward(json state, int player_id) -> float`
+- `decision` (Decision&): Use `decision.update(int move)` to store your move.
+- `memory` (json&): Persistent JSON object surviving between turns.
+
+### Implementation Requirements (C++):
+- **Rule 1 (Immediate Fallback):** Call `decision.update(legal_actions[0])` immediately.
+- **Rule 2 (Anytime Search):** The execution is capped at **`{{ time_limit | default(0.5) }} seconds`**.
+
+{% else %}
+### **CRITICAL: Security & Module Restrictions (Python)**
 - **NEVER** use `import time`, `import os`, `import sys`, `import subprocess`, or `import functools`.
 - **NEVER** use `eval()`, `exec()`, `open()`, `compile()`, `globals()`, `locals()`, or `input()`.
 - **ONLY** use standard utility modules: `math`, `random`, `typing`, `collections`, and `itertools`.
-- Any attempt to bypass these restrictions will result in immediate strategy disqualification.
 
-## Strategy Implementation API
+## Strategy Implementation API (Python)
 
 Your task is to implement the `select_action(observation, legal_actions, engine, decision, memory)` function.
 
 **Function Signature:**
 `def select_action(observation: dict, legal_actions: list, engine: Any, decision: Decision, memory: dict) -> None`
 
-### Arguments:
-- `observation` (dict): The current state of the game visible to you (see "Game Context" for structure). **Treat this as a standard Python dictionary.**
-- `legal_actions` (list): A list of valid moves you can take right now.
-- `engine` (Any): The simulator proxy/game engine enabling forward-looking lookahead and state transitions. You can use it to simulate candidate move sequences. It provides the following methods:
-    - `engine.get_legal_actions(state: dict) -> list`: Returns the list of legal moves available in the given state.
-    - `engine.apply_action(state: dict, action: Any) -> dict`: Simulates executing the given action on the provided state and returns a brand-new state dictionary representation. (Has no side effects on the original state dictionary).
-    - `engine.is_terminal(state: dict) -> bool`: Returns `True` if the game has ended in the given state, `False` otherwise.
-    - `engine.get_reward(state: dict, player_id: int) -> float`: Returns the utility score/reward of the given state for the specified player (`1.0` for a win, `-1.0` for a loss, `0.0` otherwise).
-    - *Note on State Formats*: All of these methods are fully compatible with state representations in the exact same format as the initial `observation` dictionary, or the child state dictionaries returned by `engine.apply_action()`.
-- `decision` (Decision): A stateful object used to store your chosen move.
-    - **CRITICAL**: Use `decision.update(move)` to set your move.
-    - **DO NOT** use `decision.current`, `decision.set()`, or other nonexistent methods.
-    - `decision.get()` returns the currently stored move (initialized to a random legal move).
-- `memory` (dict): A persistent dictionary that survives between turns. Use it to store opponent patterns or long-term state.
+### Arguments (Python):
+- `observation` (dict): Treat this as a standard Python dictionary.
+- `legal_actions` (list): A list of valid moves.
+- `engine` (Any): The simulator proxy.
+    - `engine.get_legal_actions(state: dict) -> list`
+    - `engine.apply_action(state: dict, action: Any) -> dict`
+    - `engine.is_terminal(state: dict) -> bool`
+    - `engine.get_reward(state: dict, player_id: int) -> float`
+- `decision` (Decision): Use `decision.update(move)` to set your move.
+- `memory` (dict): Persistent dictionary surviving between turns.
 
-### Implementation Requirements:
-- The `decision` object is PRE-INITIALIZED with a random valid move.
-- You MUST call `decision.update(move)` at least once to refine your strategy.
-- **Anytime / Iterative Deepening Search (CRITICAL)**:
-    - Your strategy runs with a strict wall-clock time limit of **`{{ time_limit | default(0.5) }} seconds`**.
-    - If your execution exceeds this time, a `StrategyTimeout` will immediately terminate your function. If you have registered a legal move via `decision.update()` *before* the timeout, that move is accepted and played successfully! If you fail to call `decision.update()` at least once before timing out, your strategy fails validation or loses the turn.
-    - **Rule 1 (Immediate Fallback):** The very first line of your `select_action` function should determine a fast, high-quality heuristic move or a depth-1 fallback, and call `decision.update(fallback_move)` immediately.
-    - **Rule 2 (Iterative Deepening):** Search using incremental depth. For example, iterate over search depths: `for depth in range(1, 100):`.
-    - **Rule 3 (Direct decision updates):** The moment your deep search/planning algorithm identifies a better candidate move, call `decision.update(better_move)` immediately. Do NOT use intermediate local variables to keep the "best move found so far" and update the decision at the end of the function; the execution can be cut off at any moment, so writing to `decision` dynamically is essential.
-- **Search and Heuristic Efficiency (CRITICAL for Python performance)**:
-    - **Rule 4 (Localized Heuristics):** In complex games with large state spaces, never scan the entire board or all state elements repeatedly inside search/evaluation loops. Instead, write **highly optimized localized heuristics** that only evaluate the sub-components directly affected by the candidate move. This keeps state evaluations highly efficient ($O(1)$ or $O(N)$ relative to localized components).
-    - **Rule 5 (Leverage Accelerated Simulation):** The game engine's simulation methods (`engine.apply_action`, `engine.get_legal_actions`, etc.) have been heavily optimized with dictionary-based fast-paths. This extremely fast simulation allows you to execute deep lookaheads and scale your anytime search to significant depths while using smart pruning (focusing on the most promising candidate moves) to maximize win rates within the time limit.
-
-### **Static Type-Checking & mypy Rules (CRITICAL)**:
-- **Avoid Float/Int Mismatch:** If you initialize a variable to an integer (e.g., `score = 0`) and later add a float to it (e.g., `score += 0.5`), mypy will fail. 
-- **Rule:** Initialize ALL accumulators/scores as floats (e.g., `score = 0.0`) if they might ever hold non-integer values.
-- **Dict vs Model:** The `observation` and child states are dictionaries. If you need to access fields, use string keys (e.g., `state["board"]`). Do NOT use attribute access (e.g., `state.board`).
-- **Function Type Hints:** If you define helper functions, use explicit type hints for arguments and return types to help mypy.
+### Implementation Requirements (Python):
+- **Rule 1 (Immediate Fallback):** Call `decision.update(legal_actions[0])` immediately.
+- **Rule 2 (Anytime Search):** The execution is capped at **`{{ time_limit | default(0.5) }} seconds`**.
+{% endif %}
 
 ### **Output Format (CRITICAL)**
-You MUST wrap your entire response inside the following XML-like tags. Place the archetype name, the strategic explanation, and the raw Python code strictly within their respective tags as shown below. Do NOT escape quotes, newlines, or backslashes. Write them completely unescaped and natively.
+You MUST wrap your entire response inside the following XML-like tags. Place the archetype name, the strategic explanation, and the raw code strictly within their respective tags as shown below.
 
 <archetype_name>
-[A short, descriptive name (2–5 words) in Title Case (e.g., "Aggressive Tempo Rush", "Greedy Resource Capture"). Do NOT use generic names like "Hybrid Play" or "Mutated Strategy"]
+[Name in Title Case]
 </archetype_name>
 
 <explanation>
-[A brief explanation of the strategy's logic, how it combines parents, or what it improves.]
+[Strategy logic explanation]
 </explanation>
 
 <code>
-# Raw Python code for select_action function only. No markdown blocks here!
-def select_action(observation: dict, legal_actions: list, engine: Any, decision: Decision, memory: dict) -> None:
-    # 1. Immediate fast depth-1 fallback
-    fallback_move = legal_actions[0]
-    decision.update(fallback_move)
+{% if language == 'cpp' %}
+// Raw C++ code for select_action function only.
+void select_action(const json& observation, const vector<int>& legal_actions, GameProxy& engine, Decision& decision, json& memory) {
+    // 1. Fallback
+    decision.update(legal_actions[0]);
     
-    # 2. Optimized anytime deep planning...
-    ...
+    // 2. Search...
+}
+{% else %}
+# Raw Python code for select_action function only.
+def select_action(observation: dict, legal_actions: list, engine: Any, decision: Decision, memory: dict) -> None:
+    # 1. Fallback
+    decision.update(legal_actions[0])
+    
+    # 2. Search...
+{% endif %}
 </code>

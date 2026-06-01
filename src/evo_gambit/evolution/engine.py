@@ -85,8 +85,10 @@ class StrategyCandidate:
         generation: int = 0,
         age: int = 0,
         last_improved_generation: int = 0,
+        language: str = "python",
     ):
         self.code: str = code
+        self.language: str = language
         self.source_code: str = code
         self.fitness: Fitness = Fitness()
         self.archetype: str = archetype
@@ -101,6 +103,7 @@ class StrategyCandidate:
         """Convert strategy to a serializable dictionary."""
         return {
             "code": self.code,
+            "language": self.language,
             "archetype": self.archetype,
             "explanation": self.explanation,
             "generation": self.generation,
@@ -139,6 +142,7 @@ class StrategyCandidate:
 
         cand = StrategyCandidate(
             code=data["code"],
+            language=data.get("language", "python"),
             archetype=data.get("archetype", "Manual Strategy"),
             explanation=data.get("explanation", "No explanation provided."),
             generation=data.get("generation", 0),
@@ -350,6 +354,7 @@ class EvolutionEngine:
                 generation=winner.generation,
                 age=winner.age,
                 last_improved_generation=winner.last_improved_generation,
+                language=winner.language,
             )
             clone.fitness.values = winner.fitness.values
             clone.fitness.valid = winner.fitness.valid
@@ -427,6 +432,7 @@ class EvolutionEngine:
                                 generation=gen_idx,
                                 age=0,
                                 last_improved_generation=gen_idx,
+                                language=self.operators.language,
                             )
                             cand._origin = "crossover"
                             return cand
@@ -474,6 +480,7 @@ class EvolutionEngine:
                                 generation=gen_idx,
                                 age=0,
                                 last_improved_generation=gen_idx,
+                                language=self.operators.language,
                             )
                             cand._origin = "mutation"
                             return cand

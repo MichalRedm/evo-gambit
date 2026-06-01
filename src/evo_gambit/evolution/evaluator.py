@@ -1,12 +1,10 @@
 import random
-import math
 import sys
 import time
-from typing import Any, List, Dict, Tuple, Callable, cast
+from typing import Any, List, Dict, Tuple, Callable
 from loguru import logger
-from .decision import Decision
 from .engine import StrategyCandidate, EloEvaluator, RandomCandidate, HallOfFame
-from .proxy import GameProxy, StrategyTimeout
+from .proxy import StrategyTimeout
 
 
 class StrategyEvaluator:
@@ -59,27 +57,27 @@ class StrategyEvaluator:
         p1: StrategyCandidate,
     ) -> float:
         """Plays a single match between two strategies and returns the score for p0."""
-        env0 = {"math": math, "random": random}
-        env1 = {"math": math, "random": random}
-        game_proxy = GameProxy(self.game)
+        from evo_gambit.language.factory import get_language_plugin
+
+        plugin0 = get_language_plugin(getattr(p0, "language", "python"))
+        plugin1 = get_language_plugin(getattr(p1, "language", "python"))
+
+        try:
+            process0 = plugin0.spawn_match_process(p0.code, self.game)
+        except Exception as e:
+            logger.error(f"Failed to spawn match process for P0: {e}")
+            return 0.0
+
+        try:
+            process1 = plugin1.spawn_match_process(p1.code, self.game)
+        except Exception as e:
+            logger.error(f"Failed to spawn match process for P1: {e}")
+            process0.close()
+            return 1.0
 
         # Initialize match memory
         mem0: Dict[str, Any] = {}
         mem1: Dict[str, Any] = {}
-
-        try:
-            exec(p0.code, env0)
-            select0 = env0.get("select_action") or env0.get("score_cell")
-        except Exception as e:
-            logger.error(f"Failed to compile P0 code: {e}")
-            return 0.0
-
-        try:
-            exec(p1.code, env1)
-            select1 = env1.get("select_action") or env1.get("score_cell")
-        except Exception as e:
-            logger.error(f"Failed to compile P1 code: {e}")
-            return 1.0
 
         try:
             state = self.game.get_initial_state()
@@ -91,23 +89,27 @@ class StrategyEvaluator:
                 current_player_idx = state.turn % 2
                 obs_dict = self.game.get_observation(state, current_player_idx)
 
-                current_select = select0 if current_player_idx == 0 else select1
+                current_process = process0 if current_player_idx == 0 else process1
                 current_mem = mem0 if current_player_idx == 0 else mem1
 
-                decision = Decision(moves)
                 try:
-                    if current_select:
-                        self.execute_with_timeout(
-                            cast(Callable, current_select),
-                            (obs_dict, moves, game_proxy, decision, current_mem),
-                            self.time_limit,
-                        )
-                    best_move = decision.get()
-                except (StrategyTimeout, TimeoutError, Exception):
-                    # Use whatever was set in decision (initialized to random move)
-                    best_move = decision.get()
+                    best_move = current_process.get_action(
+                        observation=obs_dict,
+                        legal_actions=moves,
+                        memory=current_mem,
+                        time_limit_ms=int(self.time_limit * 1000),
+                    )
+                except Exception as e:
+                    logger.error(
+                        f"Failed to get action from P{current_player_idx}: {e}"
+                    )
+                    import random
+
+                    best_move = random.choice(moves)
 
                 if best_move not in moves:
+                    import random
+
                     best_move = random.choice(moves)
 
                 state = self.game.apply_action(state, best_move)
@@ -122,6 +124,9 @@ class StrategyEvaluator:
         except Exception as e:
             logger.error(f"Match execution error: {e}")
             return 0.0
+        finally:
+            process0.close()
+            process1.close()
 
     def evaluate_individual(
         self,
