@@ -248,6 +248,7 @@ def run_ai_turn_if_needed(session_id: str):
         decision = Decision(moves)
         game_proxy = GameProxy(game)
 
+        t0 = time.time()
         try:
             if opponent_select_action:
                 execute_with_timeout(
@@ -257,7 +258,8 @@ def run_ai_turn_if_needed(session_id: str):
                 )
             best_move = decision.get()
         except StrategyTimeout:
-            logger.info("Opponent strategy reached its time limit, retrieving best anytime decision.")
+            elapsed = time.time() - t0
+            logger.info(f"Opponent strategy reached its time limit of {time_limit}s in {elapsed:.4f}s, retrieving best anytime decision.")
             best_move = decision.get()
         except Exception as e:
             logger.error(f"Opponent strategy threw an exception: {e}")
