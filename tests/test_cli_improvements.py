@@ -159,7 +159,7 @@ async def test_autoresearch_engine_callbacks():
         code="""def select_action(observation, legal_actions, engine, decision, memory):
     # Dynamic tie-breaker to prevent flatline detection
     my_move = legal_actions[hash(str(observation)) % len(legal_actions)]
-    decision.update(my_move)"""
+    decision.update(my_move)""",
     )
 
     mock_updated_journal = ResearchJournal(
@@ -185,7 +185,7 @@ async def test_autoresearch_engine_callbacks():
             explanation="Initial random seed",
             code="""def select_action(observation, legal_actions, engine, decision, memory):
     my_move = legal_actions[hash(str(observation)) % len(legal_actions)]
-    decision.update(my_move)"""
+    decision.update(my_move)""",
         )
     )
 

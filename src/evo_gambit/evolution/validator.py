@@ -469,11 +469,13 @@ class GameProxy:
                     f"Legal moves: {moves}"
                 )
 
-            dry_run_results.append({
-                "chosen": chosen_move,
-                "first_legal": moves[0],
-                "num_moves": len(moves)
-            })
+            dry_run_results.append(
+                {
+                    "chosen": chosen_move,
+                    "first_legal": moves[0],
+                    "num_moves": len(moves),
+                }
+            )
 
         # 4. Game-Agnostic Flatline Detection
         # If the strategy always outputs the first legal move across all tested non-terminal states
@@ -481,7 +483,9 @@ class GameProxy:
         # are flatlining (e.g., returning 0.0) and defaulting to index 0.
         multi_choice_dry_runs = [r for r in dry_run_results if r["num_moves"] > 1]
         if multi_choice_dry_runs:
-            always_first = all(r["chosen"] == r["first_legal"] for r in multi_choice_dry_runs)
+            always_first = all(
+                r["chosen"] == r["first_legal"] for r in multi_choice_dry_runs
+            )
             if always_first:
                 raise StrategyValidationError(
                     "Potential Flatline Vulnerability: The strategy selected the first available move "
@@ -492,7 +496,6 @@ class GameProxy:
                     "Please implement a non-zero positional heuristic, distance-to-center metric, or a robust tie-breaker "
                     "to ensure the strategy selects active, strategic decisions."
                 )
-
 
     def validate(self, code: str) -> Tuple[bool, str, Optional[str]]:
         """

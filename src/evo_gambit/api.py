@@ -43,7 +43,9 @@ class SessionCreateRequest(BaseModel):
     game_key: str
     opponent_type: str  # "random" or a path to strategy json
     player_id: int = 0  # 0 or 1 (whether human is Player 0 or Player 1)
-    time_limit: float = 0.2  # Time restriction of a strategy for making a move, in seconds
+    time_limit: float = (
+        0.2  # Time restriction of a strategy for making a move, in seconds
+    )
 
 
 class ActionRequest(BaseModel):
@@ -87,7 +89,9 @@ def scan_strategies(game_key: str) -> List[Dict[str, Any]]:
                             {
                                 "name": f"{cand.archetype} (Benchmark)",
                                 "path": item_path,
-                                "elo": cand.fitness.values[0] if cand.fitness.valid else 1300.0,
+                                "elo": cand.fitness.values[0]
+                                if cand.fitness.valid
+                                else 1300.0,
                                 "archetype": cand.archetype,
                                 "explanation": cand.explanation,
                                 "generation": cand.generation,
@@ -172,14 +176,18 @@ def scan_strategies(game_key: str) -> List[Dict[str, Any]]:
                                     "generation": 0,
                                     "age": 0,
                                     "run_timestamp": run_dir,
-                                    "code": c["code"],  # Cache the code to load directly
+                                    "code": c[
+                                        "code"
+                                    ],  # Cache the code to load directly
                                 }
                             )
                             added_count += 1
                             if added_count >= 3:
                                 break
                     except Exception as e:
-                        logger.error(f"Error reading candidates.jsonl in {run_path}: {e}")
+                        logger.error(
+                            f"Error reading candidates.jsonl in {run_path}: {e}"
+                        )
 
         except Exception as e:
             logger.error(f"Failed to scan strategies: {e}")
@@ -259,7 +267,9 @@ def run_ai_turn_if_needed(session_id: str):
             best_move = decision.get()
         except StrategyTimeout:
             elapsed = time.time() - t0
-            logger.info(f"Opponent strategy reached its time limit of {time_limit}s in {elapsed:.4f}s, retrieving best anytime decision.")
+            logger.info(
+                f"Opponent strategy reached its time limit of {time_limit}s in {elapsed:.4f}s, retrieving best anytime decision."
+            )
             best_move = decision.get()
         except Exception as e:
             logger.error(f"Opponent strategy threw an exception: {e}")
