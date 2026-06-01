@@ -547,25 +547,30 @@ function App() {
       </main>
 
       {/* ========================================================================= */
-      /* GAME OVER SPLASH OVERLAY MODAL                                            */
+      /* SLEEK IN-BOARD GAME OVER PANEL                                             */
       /* ========================================================================= */}
       {sessionStatus?.is_terminal && (
         <div style={{
           position: 'fixed',
-          top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(3, 7, 18, 0.95)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
+          bottom: '24px',
+          left: '50%',
+          transform: 'translateX(-50%)',
           zIndex: 100,
+          width: '90%',
+          maxWidth: '600px',
           animation: 'slideIn 0.3s ease-out'
         }}>
           <div className="glass-panel glass-panel-glow" style={{
-            maxWidth: '500px',
-            width: '90%',
             textAlign: 'center',
-            padding: '40px',
-            borderWidth: '2px'
+            padding: '24px 30px',
+            borderWidth: '2px',
+            background: 'rgba(10, 15, 30, 0.95)',
+            borderColor: 'var(--color-neon-teal)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '24px',
+            boxShadow: '0 10px 30px -10px rgba(0, 242, 254, 0.3)'
           }}>
             {(() => {
               const winner = sessionStatus.winner;
@@ -573,48 +578,46 @@ function App() {
               
               let title = "🤝 MATCH DRAW";
               let color = 'var(--color-warning)';
-              let subtitle = "An equal battle of strategies!";
+              let subtitle = "An equal battle!";
               
               if (winner !== null && winner !== -1) {
                 if (winner === humanId) {
                   title = "🏆 VICTORY!";
                   color = 'var(--color-success)';
-                  subtitle = "You successfully defeated the evolved strategy!";
+                  subtitle = "You defeated the evolved agent!";
                 } else {
                   title = "💀 DEFEAT";
                   color = 'var(--color-danger)';
-                  subtitle = "The evolved strategy outsmarted your moves!";
+                  subtitle = "The evolved agent outsmarted you!";
                 }
               }
 
               return (
                 <>
-                  <h1 style={{ color, fontSize: '3rem', marginBottom: '12px', fontWeight: '800' }}>
-                    {title}
-                  </h1>
-                  <p style={{ color: '#F3F4F6', fontSize: '1.1rem', marginBottom: '24px' }}>
-                    {subtitle}
-                  </p>
-                  
-                  <div className="glass-panel" style={{ background: 'rgba(255,255,255,0.03)', padding: '16px', marginBottom: '30px' }}>
-                    <div style={{ fontSize: '0.85rem', color: '#9CA3AF', marginBottom: '4px' }}>End Score / Reward</div>
-                    <div style={{ fontSize: '2rem', fontWeight: 'bold', color }}>
-                      {sessionStatus.reward > 0 ? `+${sessionStatus.reward}` : sessionStatus.reward}
-                    </div>
-                    <div style={{ fontSize: '0.8rem', color: '#6B7280', marginTop: '6px' }}>
-                      Opponent: {sessionStatus.opponent_archetype}
-                    </div>
+                  <div style={{ textAlign: 'left', flex: 1 }}>
+                    <h1 style={{ color, fontSize: '1.8rem', margin: 0, fontWeight: '800', letterSpacing: '0.05em' }}>
+                      {title}
+                    </h1>
+                    <p style={{ color: '#D1D5DB', fontSize: '0.9rem', margin: '4px 0 0 0' }}>
+                      {subtitle} <span style={{ color: '#9CA3AF' }}>(Reward: {sessionStatus.reward > 0 ? `+${sessionStatus.reward}` : sessionStatus.reward})</span>
+                    </p>
                   </div>
 
-                  <button className="btn-primary" style={{ padding: '14px 28px' }} onClick={handleExitGame}>
-                    ⚔️ Play Another Battle
-                  </button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                    <button className="btn-secondary" style={{ padding: '8px 16px', fontSize: '0.85rem' }} onClick={handleExitGame}>
+                      ↩ Exit Lobby
+                    </button>
+                    <button className="btn-primary" style={{ padding: '10px 20px', fontSize: '0.85rem', whiteSpace: 'nowrap' }} onClick={handleStartGame}>
+                      ⚔️ Battle Again
+                    </button>
+                  </div>
                 </>
               );
             })()}
           </div>
         </div>
       )}
+
 
     </div>
   );
