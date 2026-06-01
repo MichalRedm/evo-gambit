@@ -5,8 +5,6 @@ from pydantic import BaseModel, Field
 from loguru import logger
 from jinja2 import Environment, FileSystemLoader
 
-from evo_gambit.evolution.validator import StrategyValidator
-
 
 class StrategyOutput(BaseModel):
     """Structured output for a strategy generation."""
@@ -119,12 +117,18 @@ class LLMGeneticOperators:
         game: Any = None,
         journal_dropout_rate: float = 0.3,
         time_limit: float = 0.5,
+        language: str = "python",
     ):
         self.llm = llm  # This is the LiteLLM provider instance
         self.game_context = game_context
         self.game = game
         self.journal_dropout_rate = journal_dropout_rate
-        self.validator = StrategyValidator(game=game, time_limit=time_limit)
+        self.language = language
+
+        from evo_gambit.language.factory import get_language_plugin
+
+        plugin = get_language_plugin(language)
+        self.validator = plugin.get_validator(game=game, time_limit=time_limit)
 
         # Setup Jinja2 environment
         template_dir = os.path.join(os.path.dirname(__file__), "..", "llm", "prompts")
@@ -234,13 +238,19 @@ class LLMGeneticOperators:
                         f"Self-correction loop: Attempt {attempt} of {max_retries} for archetype '{archetype}'"
                     )
                     correct_template = self.jinja_env.get_template("correct.j2")
+                    # Truncate error messages to stay within reasonable token limits
+                    error_str = "\n".join(errors)
+                    if len(error_str) > 2000:
+                        error_str = error_str[:1000] + "\n... [TRUNCATED] ...\n" + error_str[-1000:]
+
                     correct_prompt = correct_template.render(
                         game_context=self.game_context,
                         archetype=archetype,
                         explanation=current_explanation,
                         code=current_code,
-                        errors="\n".join(errors),
+                        errors=error_str,
                         time_limit=self.validator.time_limit,
+                        language=self.language,
                     )
                     if is_mock_llm and hasattr(self.llm, "generate_structured"):
                         result = await self.llm.generate_structured(
@@ -298,7 +308,9 @@ class LLMGeneticOperators:
     async def generate_concepts(self, n: int) -> List[str]:
         """Generates N unique strategic archetypes for the game."""
         template = self.jinja_env.get_template("concepts.j2")
-        prompt = template.render(n=n, game_context=self.game_context)
+        prompt = template.render(
+            n=n, game_context=self.game_context, language=self.language
+        )
 
         result = await self.llm.generate_structured(
             prompt=prompt,
@@ -314,6 +326,7 @@ class LLMGeneticOperators:
             archetype=archetype,
             game_context=self.game_context,
             time_limit=self.validator.time_limit,
+            language=self.language,
         )
 
         result = await self._generate_and_validate_strategy(
@@ -344,6 +357,7 @@ class LLMGeneticOperators:
             game_context=self.game_context,
             journal=self._apply_journal_dropout(journal),
             time_limit=self.validator.time_limit,
+            language=self.language,
         )
 
         result = await self._generate_and_validate_strategy(
@@ -374,6 +388,7 @@ class LLMGeneticOperators:
             journal=self._apply_journal_dropout(journal),
             mutation_type=mutation_type,
             time_limit=self.validator.time_limit,
+            language=self.language,
         )
 
         result = await self._generate_and_validate_strategy(

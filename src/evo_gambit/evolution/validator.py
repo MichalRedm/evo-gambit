@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Tuple, Optional, Set
 from loguru import logger
 
 from evo_gambit.evolution.decision import Decision
+from evo_gambit.language.base import BaseValidator
 from .proxy import GameProxy, StrategyTimeout
 
 
@@ -41,7 +42,7 @@ class ValidationDecision(Decision):
         return super().update(move)
 
 
-class StrategyValidator:
+class StrategyValidator(BaseValidator):
     """
     Provides validation and self-correction checks for generated Python strategies.
     Runs formatting, AST syntax parsing, security whitelist verification,
@@ -49,8 +50,7 @@ class StrategyValidator:
     """
 
     def __init__(self, game: Any = None, time_limit: float = 0.5):
-        self.game = game
-        self.time_limit = time_limit
+        super().__init__(game, time_limit)
         self.game_key = self._detect_game_key()
 
         # Security Whitelists

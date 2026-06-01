@@ -1,6 +1,6 @@
 You are an expert game strategy developer.
-A previously generated Python strategy has failed validation checks (syntax issues, type violations, safety rules, or runtime dry-run failures).
-Your task is to REPAIR and FIX the strategy code so that it compiles successfully, matches type constraints, and correctly selects valid moves under all states.
+A previously generated {{ language | default('python') }} strategy has failed validation checks (compilation issues, syntax issues, type violations, safety rules, or runtime dry-run failures).
+Your task is to REPAIR and FIX the strategy code so that it compiles/runs successfully, matches type constraints, and correctly selects valid moves under all states.
 
 Game Context:
 {{ game_context }}
@@ -10,8 +10,8 @@ Game Context:
 Original Strategy Archetype: {{ archetype }}
 Original Explanation: {{ explanation }}
 
-The Buggy Python Code:
-```python
+The Buggy Code:
+```{{ language | default('python') }}
 {{ code }}
 ```
 
@@ -19,12 +19,14 @@ Validation Errors & Diagnostics:
 {{ errors }}
 
 ### Repair Instructions:
-1. Analyze the provided validation errors (e.g. line numbers, tracebacks, type mismatches).
-2. Fix all syntax errors, undefined variables, type mismatches (such as comparing a boolean key to a string or assigning wrong types), and runtime exceptions.
+1. Analyze the provided validation errors (e.g. line numbers, tracebacks, type mismatches, or compilation logs).
+2. Fix all errors, undefined variables, type mismatches, and runtime exceptions.
+{% if language == 'python' %}
 3. **Mypy Type-Checking Mismatches (Float/Int Assignment):** If you see `Incompatible types in assignment (expression has type "float", variable has type "int")`, this means a variable (like `score` or an accumulator) was initialized as an integer (`score = 0`) but later assigned or added a float (`score += 0.5`). You MUST fix this by initializing the variable as a float: `score = 0.0` or declaring its type as `float` (e.g., `score: float = 0`).
-4. Ensure that your code imports only allowed standard modules (math, random) and does not call forbidden built-in functions (like eval, exec, open).
-5. Verify that you call the stateful `decision.update(move)` at least once to refine your strategy, and that the move you pass is a valid action from `legal_actions`. Do not call nonexistent methods (like `decision.set()`, `decision.current = move`).
+{% endif %}
+4. Ensure that your code uses only allowed libraries/headers and does not call forbidden functions.
+5. Verify that you call the stateful `decision.update(move)` at least once to refine your strategy, and that the move you pass is a valid action from `legal_actions`.
 6. **Output Format Constraints (CRITICAL):**
    - You MUST wrap your entire response inside the XML tags `<archetype_name>`, `<explanation>`, and `<code>` as defined in the base instructions.
-   - Do NOT escape anything. Write the Python code natively, and write your explanation naturally without any JSON wrapping or escape characters.
+   - Do NOT escape anything. Write the code natively, and write your explanation naturally.
 

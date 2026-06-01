@@ -48,7 +48,7 @@ Archetype: {{ archetype }}
 Explanation: {{ explanation }}
 Elo Rating: {{ elo | round(1) }}
 Code:
-```python
+```{{ language | default('python') }}
 {{ code }}
 ```
 

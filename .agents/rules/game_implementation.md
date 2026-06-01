@@ -46,6 +46,7 @@ To prevent LLM hallucinations, every game **MUST** provide a detailed descriptio
 ## 6. Integration
 - Export new game classes in `src/evo_gambit/game/__init__.py`.
 - Add the game to the `__all__` list in the `__init__.py` file.
+- **Multi-Language Support**: If supporting compiled execution, you MUST provide an equivalent native game header (e.g., `src/evo_gambit/game/cpp/{game_name}.hpp`) with `GameProxy` implementations to allow native-speed simulations.
 
 ## 7. Testing & Verification
 - Create a dedicated test file: `tests/test_{game_name}.py`.

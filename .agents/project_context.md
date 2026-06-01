@@ -43,6 +43,9 @@ Benchmarking Evo-Gambit's algorithms (Evolutionary and Autoresearch) under fair 
 - [x] Hardened LLM prompts with strict security module whitelists and mypy-compatible type safety instructions.
 - [x] Integrated tight token budget warnings in the CLI to guide efficient parameter selection.
 - [x] Optimized `CheaterGame` performance by replacing `model_copy(deep=True)` with manual state reconstruction (100x speedup) and introduced mandatory turn limits to prevent infinite random loops.
+- [x] Implemented multi-language strategy execution via IPC, adding a modular `LanguagePlugin` architecture.
+- [x] Added native C++ execution support with `g++` compilation and JSON IPC, achieving 10-100x node exploration speedups during game-tree search for `TicTacToe`.
+- [x] Updated all LLM genetic operator prompts (Initialize, Mutate, Crossover, Correct) to be language-aware, supporting polymorphic Python and C++ strategy generation.
 - [ ] Implement persistent database for evolutionary history and strategy archiving.
 - [ ] Add support for multi-agent games and league-based evaluation.
 

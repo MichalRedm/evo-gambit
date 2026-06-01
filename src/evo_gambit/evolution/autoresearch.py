@@ -28,7 +28,7 @@ class LLMAutoresearchOperators(LLMGeneticOperators):
         """
         logger.info("Brainstorming initial research hypotheses...")
         template = self.jinja_env.get_template("autoresearch_init_journal.j2")
-        prompt = template.render(game_context=self.game_context)
+        prompt = template.render(game_context=self.game_context, language=self.language)
 
         result: ResearchJournal = await self.llm.generate_structured(
             prompt=prompt,
@@ -53,6 +53,7 @@ class LLMAutoresearchOperators(LLMGeneticOperators):
             journal=self._apply_journal_dropout(journal),
             best_strategy=best_strategy,
             time_limit=self.validator.time_limit,
+            language=self.language,
         )
 
         # Use the first next idea as the target archetype/name, fallback to generic
@@ -89,6 +90,7 @@ class LLMAutoresearchOperators(LLMGeneticOperators):
             best_strategy=best_strategy,
             win_rate=win_rate,
             is_new_best=is_new_best,
+            language=self.language,
         )
 
         result: ResearchJournal = await self.llm.generate_structured(

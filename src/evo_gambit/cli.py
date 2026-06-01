@@ -295,6 +295,9 @@ def run(
     model: str = typer.Option(
         "ollama/phi3", "--model", "-m", help="LiteLLM model identifier"
     ),
+    language: str = typer.Option(
+        "python", "--language", "-l", help="Programming language for strategies"
+    ),
     pop_size: int = typer.Option(10, "--pop-size", "-p", help="Population size"),
     gens: Optional[int] = typer.Option(
         None, "--gens", "-n", help="Number of generations"
@@ -365,6 +368,7 @@ def run(
         async_run(
             game_key,
             model,
+            language,
             pop_size,
             gens,
             max_tokens,
@@ -390,6 +394,7 @@ def run(
 async def async_run(
     game_key: str,
     model: str,
+    language: str,
     pop_size: int,
     gens: Optional[int],
     max_tokens: Optional[int],
@@ -738,6 +743,9 @@ def autoresearch(
     model: str = typer.Option(
         "openai/gpt-oss-120b", "--model", "-m", help="LiteLLM model identifier"
     ),
+    language: str = typer.Option(
+        "python", "--language", "-l", help="Programming language for strategies"
+    ),
     iters: Optional[int] = typer.Option(
         None, "--iters", "-i", help="Number of search iterations"
     ),
@@ -801,6 +809,7 @@ def autoresearch(
         async_autoresearch(
             game_key,
             model,
+            language,
             iters,
             max_tokens,
             concurrency,
@@ -822,6 +831,7 @@ def autoresearch(
 async def async_autoresearch(
     game_key: str,
     model: str,
+    language: str,
     iters: Optional[int],
     max_tokens: Optional[int],
     concurrency: int,
@@ -951,6 +961,7 @@ async def async_autoresearch(
             game=game,
             journal_dropout_rate=journal_dropout,
             time_limit=time_limit,
+            language=language,
         )
 
         # 3. Setup Evaluator
