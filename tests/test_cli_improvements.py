@@ -228,25 +228,25 @@ async def test_autoresearch_engine_callbacks():
 def test_dashboard_render_with_group():
     """Verify that Dashboard does not convert rich group to raw string and renders without error."""
     from evo_gambit.cli import Dashboard
-    import time
 
     db = Dashboard("tictactoe", "ollama/phi3")
     db.update_stats(generation=1, best_elo=1200.0, best_name="TestStrat")
     db.log_activity("Test Activity Message")
-    
+
     # Refresh the layout to trigger panel construction
     db.refresh_layout()
-    
+
     # Retrieve the footer panel content and verify it doesn't contain "<rich.console.Group" string
     footer = db.layout["footer"].renderable
     assert footer is not None
-    
+
     # Render the layout or footer to text to ensure no Group object representation is printed
     from rich.console import Console
+
     console = Console(color_system=None)
     with console.capture() as capture:
         console.print(footer)
-    
+
     rendered_text = capture.get()
     assert "Test Activity Message" in rendered_text
     assert "<rich.console.Group" not in rendered_text
