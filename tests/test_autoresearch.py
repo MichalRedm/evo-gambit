@@ -76,7 +76,7 @@ async def test_autoresearch_engine_search():
     )
 
     # Mock operators.initialize to bypass standard concept initialization call
-    operators.initialize = AsyncMock(
+    operators.initialize = AsyncMock(  # type: ignore[method-assign]
         return_value=StrategyOutput(
             archetype_name="Seed strategy",
             explanation="Initial random/balanced seed",

@@ -21,7 +21,7 @@ async def test_mutation_selection_tiers_and_stagnation():
 
     # Mock evaluator to not actually play matches but keep population intact
     evaluator = StrategyEvaluator(game)
-    evaluator.evaluate_individual = MagicMock()
+    evaluator.evaluate_individual = MagicMock()  # type: ignore[method-assign]
 
     engine = EvolutionEngine(
         game=game,
@@ -93,11 +93,11 @@ async def test_mutation_selection_tiers_and_stagnation():
     import random
 
     original_random = random.random
-    random.random = lambda: 0.9  # > 0.6, so it selects mutation instead of crossover
+    random.random = lambda: 0.9  # type: ignore[method-assign] # > 0.6, so it selects mutation instead of crossover
 
     try:
         # Mock _tournament_selection to return all of them in order
-        engine._tournament_selection = MagicMock(return_value=population)
+        engine._tournament_selection = MagicMock(return_value=population)  # type: ignore[method-assign]
 
         await engine.evolve_generation(gen_idx=2)
 

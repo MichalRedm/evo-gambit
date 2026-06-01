@@ -30,7 +30,7 @@ async def test_evolution_generation_elo_growth():
     # We'll use a mock game that always gives a win to p0 if p0 has a certain string in code
     game = RPSGame()
     # Mock get_reward to return 1.0 if 'win' in p0 code
-    game.get_reward = MagicMock(return_value=1.0)
+    game.get_reward = MagicMock(return_value=1.0)  # type: ignore[method-assign]
 
     operators = MockOperators()
     evaluator = StrategyEvaluator(

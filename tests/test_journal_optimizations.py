@@ -1,4 +1,5 @@
 from unittest.mock import MagicMock
+from typing import cast
 from evo_gambit.evolution.llm_operators import ResearchJournal, LLMGeneticOperators
 from evo_gambit.evolution.engine import (
     EvolutionEngine,
@@ -19,13 +20,13 @@ def test_journal_dropout_deterministic():
         lessons_learned=["lesson1", "lesson2"],
         failed_hypotheses=["failed1", "failed2"],
     )
-    res_no_dropout = ops_no_dropout._apply_journal_dropout(journal)
+    res_no_dropout = cast(ResearchJournal, ops_no_dropout._apply_journal_dropout(journal))
     assert res_no_dropout.lessons_learned == ["lesson1", "lesson2"]
     assert res_no_dropout.failed_hypotheses == ["failed1", "failed2"]
 
     # 2. Test dropout rate 1.0 (everything dropped)
     ops_full_dropout = LLMGeneticOperators(llm=llm, journal_dropout_rate=1.0)
-    res_full_dropout = ops_full_dropout._apply_journal_dropout(journal)
+    res_full_dropout = cast(ResearchJournal, ops_full_dropout._apply_journal_dropout(journal))
     assert res_full_dropout.lessons_learned == []
     assert res_full_dropout.failed_hypotheses == []
 
@@ -34,7 +35,7 @@ def test_journal_dropout_deterministic():
         successful_concepts=["success1"],
         next_ideas_to_try=["next1"],
     )
-    res_success = ops_full_dropout._apply_journal_dropout(journal_with_success)
+    res_success = cast(ResearchJournal, ops_full_dropout._apply_journal_dropout(journal_with_success))
     assert res_success.successful_concepts == ["success1"]
     assert res_success.next_ideas_to_try == ["next1"]
 

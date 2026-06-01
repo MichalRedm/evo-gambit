@@ -1,3 +1,4 @@
+from typing import cast
 from evo_gambit.game.cheater import CheaterGame, CheaterState
 
 
@@ -21,7 +22,7 @@ def test_draw_action():
     state.pile = [(9, 0), (10, 1), (11, 2), (12, 3)]
 
     action = {"type": "draw"}
-    new_state = game.apply_action(state, action)
+    new_state = cast(CheaterState, game.apply_action(state, action))
 
     # Should take top 3: (10,1), (11,2), (12,3) -> reverse to (12,3), (11,2), (10,1)
     # Wait, the code says pile[-3:] which is [(10,1), (11,2), (12,3)]
@@ -41,7 +42,7 @@ def test_put_and_check():
 
     # Put card
     action_put = {"type": "put", "card": hand_card, "declaration": (10, 0)}
-    state_after_put = game.apply_action(state, action_put)
+    state_after_put = cast(CheaterState, game.apply_action(state, action_put))
 
     assert state_after_put.pending_check is True
     assert state_after_put.current_player == 1 - current
@@ -51,7 +52,7 @@ def test_put_and_check():
 
     # Opponent checks
     action_check = {"type": "respond", "check": True}
-    state_after_check = game.apply_action(state_after_put, action_check)
+    state_after_check = cast(CheaterState, game.apply_action(state_after_put, action_check))
 
     assert state_after_check.pending_check is False
     # If it was a cheat (hand_card != (10,0)), current takes cards.
