@@ -20,15 +20,8 @@ CACHE_DIR = ".cache/llm"
 def litellm_success_callback(
     kwargs: Dict[str, Any], response_obj: Any, start_time: Any, end_time: Any
 ):
-    """Callback for successful LiteLLM requests."""
+    """Callback for successful LiteLLM requests (no-op to prevent double-counting)."""
     logger.debug(f"LiteLLM Success: {kwargs.get('model')}")
-    usage = getattr(response_obj, "usage", {})
-    usage_dict: Dict[str, Any] = {}
-    if usage:
-        usage_dict = usage.model_dump() if hasattr(usage, "model_dump") else usage
-
-    global_usage_tracker.update(usage_dict)
-    logger.debug(f"Usage updated: {usage_dict}")
 
 
 def litellm_failure_callback(
@@ -124,13 +117,17 @@ class LiteLLM(BaseLLM):
                     )
 
                     content = response.choices[0].message.content
+                    usage = getattr(response, "usage", {})
+                    usage_dict = usage.model_dump() if hasattr(usage, "model_dump") else usage
+
+                    # Update global usage tracker synchronously
+                    global_usage_tracker.update(usage_dict)
+
                     result = LLMResponse(
                         content=content,
                         model_name=self.model_name,
                         metadata={
-                            "usage": response.usage.model_dump()
-                            if hasattr(response, "usage")
-                            else {},
+                            "usage": usage_dict,
                             "finish_reason": response.choices[0].finish_reason,
                         },
                     )
