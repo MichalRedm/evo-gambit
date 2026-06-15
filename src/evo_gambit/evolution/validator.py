@@ -359,6 +359,7 @@ class GameProxy:
 
         # 1. Compile the code namespace
         import typing
+
         env = {
             "math": math,
             "random": random,

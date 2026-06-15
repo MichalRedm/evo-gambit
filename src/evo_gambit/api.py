@@ -402,6 +402,7 @@ def create_session(req: SessionCreateRequest):
 
     # Compile opponent code
     import typing
+
     env = {
         "math": math,
         "random": random,

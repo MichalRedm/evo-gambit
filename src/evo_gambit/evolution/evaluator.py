@@ -60,6 +60,7 @@ class StrategyEvaluator:
     ) -> float:
         """Plays a single match between two strategies and returns the score for p0."""
         import typing
+
         env_dict = {
             "math": math,
             "random": random,
