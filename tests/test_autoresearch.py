@@ -54,7 +54,7 @@ async def test_autoresearch_engine_search():
         archetype_name="Defensive Rock",
         explanation="Prioritizes playing Rock as a defensive option.",
         code="""def select_action(observation, legal_actions, engine, decision, memory):
-    my_move = legal_actions[hash(str(observation)) % len(legal_actions)]
+    my_move = legal_actions[observation.get('turn', 0) % len(legal_actions)]
     decision.update(my_move)""",
     )
 
@@ -84,7 +84,7 @@ async def test_autoresearch_engine_search():
             archetype_name="Seed strategy",
             explanation="Initial random/balanced seed",
             code="""def select_action(observation, legal_actions, engine, decision, memory):
-    my_move = legal_actions[hash(str(observation)) % len(legal_actions)]
+    my_move = legal_actions[observation.get('turn', 0) % len(legal_actions)]
     decision.update(my_move)""",
         )
     )
