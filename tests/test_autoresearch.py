@@ -54,8 +54,7 @@ async def test_autoresearch_engine_search():
         archetype_name="Defensive Rock",
         explanation="Prioritizes playing Rock as a defensive option.",
         code="""def select_action(observation, legal_actions, engine, decision, memory):
-    # Tie-breaker to prevent flatline detection
-    my_move = "R" if "R" in legal_actions else legal_actions[hash(str(observation)) % len(legal_actions)]
+    my_move = legal_actions[hash(str(observation)) % len(legal_actions)]
     decision.update(my_move)""",
     )
 
