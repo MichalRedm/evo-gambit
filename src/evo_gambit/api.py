@@ -401,7 +401,18 @@ def create_session(req: SessionCreateRequest):
             )
 
     # Compile opponent code
-    env = {"math": math, "random": random}
+    import typing
+    env = {
+        "math": math,
+        "random": random,
+        "Any": typing.Any,
+        "List": typing.List,
+        "Dict": typing.Dict,
+        "Tuple": typing.Tuple,
+        "Union": typing.Union,
+        "Optional": typing.Optional,
+        "Decision": Decision,
+    }
     try:
         exec(opponent_cand.code, env)
         opponent_select_action = env.get("select_action") or env.get("score_cell")

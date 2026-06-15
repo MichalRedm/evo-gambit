@@ -59,8 +59,20 @@ class StrategyEvaluator:
         p1: StrategyCandidate,
     ) -> float:
         """Plays a single match between two strategies and returns the score for p0."""
-        env0 = {"math": math, "random": random}
-        env1 = {"math": math, "random": random}
+        import typing
+        env_dict = {
+            "math": math,
+            "random": random,
+            "Any": typing.Any,
+            "List": typing.List,
+            "Dict": typing.Dict,
+            "Tuple": typing.Tuple,
+            "Union": typing.Union,
+            "Optional": typing.Optional,
+            "Decision": Decision,
+        }
+        env0 = dict(env_dict)
+        env1 = dict(env_dict)
         game_proxy = GameProxy(self.game)
 
         # Initialize match memory

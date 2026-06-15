@@ -358,7 +358,18 @@ class GameProxy:
             return
 
         # 1. Compile the code namespace
-        env = {"math": math, "random": random}
+        import typing
+        env = {
+            "math": math,
+            "random": random,
+            "Any": typing.Any,
+            "List": typing.List,
+            "Dict": typing.Dict,
+            "Tuple": typing.Tuple,
+            "Union": typing.Union,
+            "Optional": typing.Optional,
+            "Decision": Decision,
+        }
         try:
             exec(code, env)
             select_action_fn = env.get("select_action") or env.get("score_cell")
